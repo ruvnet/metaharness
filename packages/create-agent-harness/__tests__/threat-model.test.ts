@@ -95,7 +95,8 @@ describe('buildThreatModel — mcpInUse / scanMcp detection-surface consistency'
       { c: { policy: null, mcpJson: null, servers: { bot: { command: 'npx' } } }, expected: true },
       { c: { policy: { defaultDeny: true }, mcpJson: null, servers: null }, expected: true },
       { c: { policy: null, mcpJson: { servers: {} }, servers: null }, expected: true },
-      { c: { policy: null, mcpJson: null, servers: {} }, expected: false },
+      // ADR-325 / #286: an empty `mcpServers: {}` is a declared MCP surface.
+      { c: { policy: null, mcpJson: null, servers: {} }, expected: true },
       { c: { policy: null, mcpJson: null, servers: null }, expected: false },
     ];
     for (const { c, expected } of cases) {
@@ -123,10 +124,25 @@ describe('buildThreatModel — mcpInUse / scanMcp detection-surface consistency'
     expect(lines.join('\n')).toContain('threat surface:      none — MCP is not in use');
   });
 
-  it('regression: empty mcpServers object ({}) is treated as not-in-use (matches scanMcp)', async () => {
+  // ADR-325 / #286: the old rule treated `mcpServers: {}` as not-in-use; the
+  // scan is now enabled by a declared surface, not a populated one.
+  it('ADR-325: empty mcpServers object ({}) is treated as in-use (matches scanMcp)', async () => {
     const dir = await makeHarness({ policy: null, mcpJson: null, servers: {} });
     const tm = buildThreatModel(dir);
-    expect(tm.mcpInUse).toBe(false);
+    expect(tm.mcpInUse).toBe(true);
+    expect(tm.mcpInUse).toBe(scanMcp(dir).mcpEnabled);
+  });
+
+  it('ADR-325: unparseable .mcp.json is reported as in-use, never "not in use"', async () => {
+    const dir = await makeHarness({ policy: null, mcpJson: null, servers: null });
+    await writeFile(join(dir, '.mcp.json'), '{"mcpServers": {"a": {"command": "npx"},}}', 'utf-8');
+    const tm = buildThreatModel(dir);
+    expect(tm.mcpInUse).toBe(true);
+    expect(tm.worst).toBe('high');
+    expect(tm.findings.some((f) => f.id === 'unparseable-mcp-config' && f.severity === 'high')).toBe(true);
+    // NOTE: tm.verdict/exitCode are derived from policy/permission knobs, not scan.worst,
+    // so they stay 'clean' here (same as the pre-existing no-policy case); reported to lead.
+    expect(formatThreatModel(tm).join('\n')).not.toContain('MCP is not in use');
   });
 
   it('duplicate/conflicting registration across all 3 surfaces: mcpInUse stays true and scanMcp\'s findings pass through unfiltered — no surface\'s presence masks another\'s', async () => {

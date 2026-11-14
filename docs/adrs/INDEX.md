@@ -373,3 +373,5 @@ If you are reading this with intent to start implementation, the gating ADR is *
 - [ADR-321: One deadline for contrastive development and confirmation](./ADR-321-contrastive-total-deadline.md)
 
 - [ADR-323: Autogenous as a real dependency of @metaharness/autogenous; rGi not added](./ADR-323-autogenous-and-rgi-as-dependencies.md)
+
+- [ADR-325: mcp-scan enables on any declared MCP surface and fails closed on unparseable config](./ADR-325-mcp-scan-consistent-enablement.md)

@@ -11,7 +11,7 @@
 // structured findings, so it is unit-testable without the kernel and reusable
 // from CI. The CLI wrapper just formats + sets the exit code.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export type Severity = 'high' | 'medium' | 'low' | 'info';
@@ -33,12 +33,51 @@ export interface ScanReport {
 
 const SEV_ORDER: Severity[] = ['info', 'low', 'medium', 'high'];
 
-function readJson(path: string): unknown | undefined {
+/** Three-state read: file absent, parsed, or present but unparseable (ADR-325). */
+type JsonRead = { state: 'absent' } | { state: 'ok'; value: unknown } | { state: 'unparseable' };
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+/**
+ * Shape a surface file must have to be "parsed". A top-level value that is not
+ * an object (`null`, `0`, `false`, `"x"`, `[]`) carries no readable governance,
+ * so it is unparseable, not a falsy pass. `settings.json` also needs its
+ * `permissions.allow|deny` to be arrays, or the scanner would iterate a
+ * non-iterable (crash) or silently skip the rules.
+ */
+function isSettingsShape(v: unknown): boolean {
+  if (!isObject(v)) return false;
+  const p = v.permissions;
+  if (p === undefined) return true;
+  if (!isObject(p)) return false;
+  return (p.allow === undefined || Array.isArray(p.allow)) && (p.deny === undefined || Array.isArray(p.deny));
+}
+
+/** True if a directory entry exists at `path`, including a dangling symlink (existsSync would follow it and say no). */
+function entryPresent(path: string): boolean {
   try {
-    return existsSync(path) ? JSON.parse(readFileSync(path, 'utf-8')) : undefined;
+    lstatSync(path);
+    return true;
   } catch {
-    return undefined;
+    return false;
   }
+}
+
+function readJson(path: string, shapeOk: (v: unknown) => boolean = isObject): JsonRead {
+  if (!entryPresent(path)) return { state: 'absent' };
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, 'utf-8'));
+    return shapeOk(value) ? { state: 'ok', value } : { state: 'unparseable' };
+  } catch {
+    // Includes a directory at the path (EISDIR) and an unreadable file.
+    return { state: 'unparseable' };
+  }
+}
+
+function okValue<T>(r: JsonRead): T | undefined {
+  return r.state === 'ok' ? (r.value as T) : undefined;
 }
 
 /**
@@ -50,19 +89,27 @@ export function scanMcp(dir: string): ScanReport {
   const findings: Finding[] = [];
   const add = (f: Finding) => findings.push(f);
 
-  const policy = readJson(join(root, '.harness', 'mcp-policy.json')) as Record<string, unknown> | undefined;
-  const settings = readJson(join(root, '.claude', 'settings.json')) as
-    | { permissions?: { allow?: string[]; deny?: string[] }; mcpServers?: Record<string, unknown> }
-    | undefined;
-  const mcpJson = readJson(join(root, '.mcp.json'));
-  const pkg = readJson(join(root, 'package.json')) as
-    | { dependencies?: Record<string, string> }
-    | undefined;
+  const policyRead = readJson(join(root, '.harness', 'mcp-policy.json'));
+  const settingsRead = readJson(join(root, '.claude', 'settings.json'), isSettingsShape);
+  const mcpJsonRead = readJson(join(root, '.mcp.json'));
+  const pkgRead = readJson(join(root, 'package.json'));
+  const policy = okValue<Record<string, unknown>>(policyRead);
+  const settings = okValue<{ permissions?: { allow?: string[]; deny?: string[] }; mcpServers?: Record<string, unknown> }>(settingsRead);
+  const pkg = okValue<{ dependencies?: Record<string, string> }>(pkgRead);
 
-  // Three independent, valid ways a harness can register MCP: a policy file,
-  // a top-level .mcp.json, or .claude/settings.json's mcpServers key. All
-  // three must be checked here — this is the one place downstream callers
-  // (e.g. threat-model.ts's mcpInUse) rely on as the authoritative answer.
+  // MCP is enabled when a surface is *declared*, not when it is populated
+  // (ADR-325, #286). Any of these enables the scan:
+  //   - .harness/mcp-policy.json exists (any content, including unparseable)
+  //   - .mcp.json exists (any content: `{}`, `{"mcpServers":{}}`, unparseable)
+  //   - .claude/settings.json parses and has an `mcpServers` key (any value,
+  //     including `{}`), or exists but is unparseable (absence of the key is
+  //     unprovable, so fail closed)
+  // settings.json that parses and has no `mcpServers` key is general host
+  // config, not an MCP surface.
+  //
+  // An unparseable surface file is a finding (`unparseable-mcp-config`, high),
+  // never "absent": the old readJson returned undefined for both, so a
+  // malformed .mcp.json silently produced `mcp-disabled`.
   //
   // Deterministic precedence when more than one surface is present at once
   // (duplicate/conflicting registration): there is none, by design — the
@@ -73,18 +120,31 @@ export function scanMcp(dir: string): ScanReport {
   // findings surface independently and are never merged, deduped, or
   // shadowed by another surface's presence. See mcp-scan.test.ts's
   // "duplicate/conflicting registration" case.
-  const mcpEnabled =
-    !!policy || !!mcpJson || !!(settings && settings.mcpServers && Object.keys(settings.mcpServers).length > 0);
+  const settingsDeclares =
+    settingsRead.state === 'unparseable' ||
+    (!!settings && typeof settings === 'object' && 'mcpServers' in settings);
+  const mcpEnabled = policyRead.state !== 'absent' || mcpJsonRead.state !== 'absent' || settingsDeclares;
 
   if (!mcpEnabled) {
     add({ id: 'mcp-disabled', severity: 'info', title: 'No MCP surface', detail: 'No MCP policy or server registered — nothing to scan.' });
     return { dir: root, mcpEnabled: false, findings, worst: worstOf(findings) };
   }
 
+  const surfaces: Array<[string, JsonRead]> = [
+    ['.harness/mcp-policy.json', policyRead],
+    ['.mcp.json', mcpJsonRead],
+    ['.claude/settings.json', settingsRead],
+  ];
+  for (const [rel, r] of surfaces) {
+    if (r.state === 'unparseable') {
+      add({ id: 'unparseable-mcp-config', severity: 'high', title: `Unparseable MCP config: ${rel}`, detail: `${rel} exists but is not a readable, well-formed JSON object (invalid JSON, wrong top-level type or shape, a directory, or a dangling link), so its MCP governance cannot be verified. Fix or remove the file.` });
+    }
+  }
+
   // --- policy checks -------------------------------------------------------
-  if (!policy) {
+  if (policyRead.state === 'absent') {
     add({ id: 'no-policy', severity: 'high', title: 'MCP server with no policy', detail: 'An MCP server is registered but .harness/mcp-policy.json is missing — execution is ungoverned.' });
-  } else {
+  } else if (policy) {
     if (policy.defaultDeny !== true) {
       add({ id: 'no-default-deny', severity: 'high', title: 'Policy is not default-deny', detail: 'defaultDeny should be true so ungranted capabilities are refused, not silently allowed.' });
     }

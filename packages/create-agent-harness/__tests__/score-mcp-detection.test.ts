@@ -123,3 +123,22 @@ describe('oia-manifest — MCP-in-use detection stays fail-closed', () => {
     expect(m.adjacentStandards.mcp.mode).not.toBe('off');
   });
 });
+
+// ADR-325 / #286: unparseable surfaces must never score as "MCP absent".
+describe('scoreMcpSafety — unparseable MCP config fails closed (ADR-325)', () => {
+  it('unparseable .mcp.json is not scored as None / 100', () => {
+    const d = fixture({});
+    writeFileSync(join(d, '.mcp.json'), '{"mcpServers": {"a": {},}}');
+    const mcp = mcpDim(buildScorecard(d));
+    expect(mcp.mcpRisk).not.toBe('None');
+    expect(mcp.score).toBeLessThan(100);
+  });
+
+  it('unparseable .claude/settings.json is not scored as None / 100', () => {
+    const d = fixture({});
+    mkdirSync(join(d, '.claude'), { recursive: true });
+    writeFileSync(join(d, '.claude', 'settings.json'), '{"permissions": {},}');
+    const mcp = mcpDim(buildScorecard(d));
+    expect(mcp.mcpRisk).not.toBe('None');
+  });
+});

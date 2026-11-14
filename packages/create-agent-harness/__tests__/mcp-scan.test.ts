@@ -166,8 +166,12 @@ describe('scanMcp', () => {
     expect(found.length).toBeGreaterThan(5);
   });
 
-  it('reports nothing to scan when MCP is absent', async () => {
-    const dir = await makeHarness({ policy: null, servers: {} });
+  it('reports nothing to scan when no MCP surface is declared', async () => {
+    // ADR-325 / #286: `servers: {}` writes an empty mcpServers key, which is now a
+    // declared surface; a truly absent surface is no policy, no .mcp.json, no key.
+    const dir = await mkdtemp(join(tmpdir(), 'mcp-scan-nosurface-'));
+    await mkdir(join(dir, '.claude'), { recursive: true });
+    await writeFile(join(dir, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: [], deny: [] } }), 'utf-8');
     const r = scanMcp(dir);
     expect(r.mcpEnabled).toBe(false);
   });
@@ -317,13 +321,16 @@ describe('scanMcp — .mcp.json as an independent MCP-in-use signal', () => {
     expect(r.findings.some((f) => f.id === 'mcp-disabled')).toBe(false);
   });
 
-  it('stays disabled when no policy, no .mcp.json, and empty mcpServers', async () => {
+  // ADR-325 / #286: a declared-but-empty `mcpServers` key in settings.json is an
+  // MCP surface (same verdict as an empty .mcp.json), so scanning is enabled.
+  it('enables scanning when settings.json declares an empty mcpServers map (ADR-325)', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'mcp-scan-mcpjson-'));
     await mkdir(join(dir, '.claude'), { recursive: true });
     await writeFile(join(dir, '.claude', 'settings.json'), JSON.stringify({ mcpServers: {} }), 'utf-8');
     const r = scanMcp(dir);
-    expect(r.mcpEnabled).toBe(false);
-    expect(r.findings.some((f) => f.id === 'mcp-disabled')).toBe(true);
+    expect(r.mcpEnabled).toBe(true);
+    expect(r.findings.some((f) => f.id === 'mcp-disabled')).toBe(false);
+    expect(r.findings.some((f) => f.id === 'no-policy')).toBe(true);
   });
 
   it('duplicate/conflicting registration across all 3 surfaces at once: findings are additive, neither surface suppresses the other, and the result is deterministic', async () => {
