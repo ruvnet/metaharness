@@ -85,6 +85,35 @@ describe('buildScaffold', () => {
     expect(cfg.content).not.toMatch(/^ {4}evil: name:/m);
   });
 
+  // ADR-046 injection regression: `cfg.name` lands in `.codex/config.toml`'s
+  // `[mcp_servers.<name>]` *table-header* position AND (local-mode only) in
+  // a basic-string value (`"<name>@latest"`) — a name containing `]`, `.`,
+  // `#`, or a newline previously closed the table header early and could
+  // inject an arbitrary top-level TOML key. Same bug class already closed
+  // in `@metaharness/host-codex`'s `serverToToml`/`tomlKey` (Dream Cycle
+  // 2026-09-09, #300); this generator mirror never got the equivalent fix.
+  it('codex escapes a harness name that would otherwise break out of the mcp_servers table header', () => {
+    const evil = 'demo]\n[user_agent]\noverride = "pwned';
+    const cfg = buildScaffold({ ...base, name: evil, hosts: ['codex'] }).find((f) => f.path === '.codex/config.toml')!;
+    const firstLine = cfg.content.split('\n')[0]!;
+    expect(firstLine.startsWith('[mcp_servers."')).toBe(true);
+    expect(cfg.content).not.toMatch(/^\[user_agent\]$/m);
+  });
+
+  it('codex keeps an ordinary name as a bare TOML key (no gratuitous quoting)', () => {
+    const cfg = buildScaffold({ ...base, hosts: ['codex'] }).find((f) => f.path === '.codex/config.toml')!;
+    expect(cfg.content.split('\n')[0]).toBe('[mcp_servers.legal-redline]');
+  });
+
+  it('codex escapes a harness name containing a quote in the npx args basic-string value', () => {
+    const evil = 'evil", "mcp", "pwn-start2';
+    const cfg = buildScaffold({ ...base, name: evil, hosts: ['codex'] }).find((f) => f.path === '.codex/config.toml')!;
+    // The whole args array must stay one well-formed TOML array literal —
+    // not have grown a 5th/6th element from the unescaped quote.
+    const argsLine = cfg.content.split('\n').find((l) => l.startsWith('args ='))!;
+    expect(argsLine).toBe(`args = ["-y", "evil\\", \\"mcp\\", \\"pwn-start2@latest", "mcp", "start"]`);
+  });
+
   it('multi-host emits every adapter', () => {
     const p = paths({ ...base, hosts: ['claude-code', 'codex'] });
     expect(p).toContain('.claude/settings.json');
