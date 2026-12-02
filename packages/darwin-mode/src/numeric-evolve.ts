@@ -198,7 +198,19 @@ export async function evolveNumeric(config: NumericEvolutionConfig): Promise<Num
       const parent = archive.get(child.parentId ?? '')?.variant ?? baseline;
       const parentScore = archive.get(parent.id)?.score;
       archive.setScore(child.id, scores[i]);
-      const improved = parentScore ? scores[i].primary > parentScore.primary : scores[i].primary > 0;
+      const strictlyImproved = parentScore ? scores[i].primary > parentScore.primary : scores[i].primary > 0;
+      // Mirrors `flywheel/gate.ts`'s `evaluateGenome` tie-break for the identical
+      // {primary, costPerWin} evidence shape (ADR-272's `NumericScoreCard` doc
+      // comment: this type is "shaped to plug directly into a
+      // `ruviewPromotionRule`-style gate... same fields as `gate.ts`'s
+      // `evaluateGenome`"): a `primary` tie with a strictly cheaper `costPerWin`
+      // is a real improvement too, not a reject — without this, a free cost
+      // win can never promote once `primary` saturates.
+      const tiedButCheaper =
+        !!parentScore &&
+        scores[i].primary === parentScore.primary &&
+        scores[i].costPerWin < parentScore.costPerWin;
+      const improved = strictlyImproved || tiedButCheaper;
       if (!scores[i].regressed && improved) promoted.push(child);
     }
     await archive.save();
