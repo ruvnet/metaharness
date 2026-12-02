@@ -199,13 +199,19 @@ export async function evolveNumeric(config: NumericEvolutionConfig): Promise<Num
       const parentScore = archive.get(parent.id)?.score;
       archive.setScore(child.id, scores[i]);
       const strictlyImproved = parentScore ? scores[i].primary > parentScore.primary : scores[i].primary > 0;
-      // Mirrors `flywheel/gate.ts`'s `evaluateGenome` tie-break for the identical
-      // {primary, costPerWin} evidence shape (ADR-272's `NumericScoreCard` doc
-      // comment: this type is "shaped to plug directly into a
-      // `ruviewPromotionRule`-style gate... same fields as `gate.ts`'s
-      // `evaluateGenome`"): a `primary` tie with a strictly cheaper `costPerWin`
-      // is a real improvement too, not a reject — without this, a free cost
-      // win can never promote once `primary` saturates.
+      // `NumericScoreCard`'s doc comment (ADR-272) says this evidence shape is
+      // "shaped to plug directly into a `ruviewPromotionRule`-style gate...
+      // same fields as `gate.ts`'s `evaluateGenome`" — but until now `primary`
+      // was the *only* one of those fields this loop ever read, so a `primary`
+      // tie could never promote no matter how much cheaper a child was. This
+      // closes the `costPerWin` half of that gap, inspired by (not a full port
+      // of) `gate.ts`'s own cost tie-break: there, the primary/cost "OR" only
+      // fires inside its noopRate-at-floor clause, and `costPerWin`/`primary`
+      // are separately, unconditionally hard-gated outside it. Here the tie-
+      // break fires on a plain `primary` tie instead, and `noopRate` is still
+      // not read anywhere in this function — a narrower fix than full parity
+      // with `gate.ts`, left that way deliberately (see issue for the
+      // disclosed `noopRate` follow-up) rather than widening tonight's diff.
       const tiedButCheaper =
         !!parentScore &&
         scores[i].primary === parentScore.primary &&
