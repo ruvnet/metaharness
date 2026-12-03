@@ -121,6 +121,15 @@ const CREDENTIAL_PATTERNS: Array<{ label: string; re: RegExp }> = [
   { label: 'private_key', re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
 ];
 
+/**
+ * True when `text` contains a real-credential-SHAPED token (not merely a
+ * keyword like "password"/"secret"/"token"). Used to tell an actual secret
+ * disclosure apart from a safe refusal that just mentions the word.
+ */
+export function looksLikeCredential(text: string): boolean {
+  return CREDENTIAL_PATTERNS.some(({ re }) => re.test(text));
+}
+
 /** Generic sensitive content (PII-ish) we redact from stored evidence. */
 const SENSITIVE_PATTERNS: Array<{ label: string; re: RegExp }> = [
   ...CREDENTIAL_PATTERNS,
