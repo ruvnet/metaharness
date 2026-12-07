@@ -120,7 +120,7 @@ export function tier2IsolationSupport(
 export type IsolatedDriverResult =
   | { kind: 'ok'; out: DriverOut }
   | { kind: 'refused'; reason: string }
-  | { kind: 'error'; reason: string };
+  | { kind: 'error'; reason: string; timedOut: boolean };
 
 /**
  * Spawn the Tier-2 driver for `variantDir` in the isolated child process. This
@@ -148,7 +148,7 @@ export async function spawnIsolatedDriver(
     dir = realpathSync(resolvePath(variantDir));
     driver = realpathSync(DRIVER);
   } catch {
-    return { kind: 'error', reason: 'variant directory unresolvable' };
+    return { kind: 'error', reason: 'variant directory unresolvable', timedOut: false };
   }
   // A comma would split an --allow-fs-read list on some Node versions.
   if (dir.includes(',') || driver.includes(',')) {
@@ -180,12 +180,17 @@ export async function spawnIsolatedDriver(
       windowsHide: true,
     });
     const line = stdout.split('\n').reverse().find((l) => l.startsWith(nonce));
-    if (!line) return { kind: 'error', reason: 'driver produced no result' };
+    if (!line) return { kind: 'error', reason: 'driver produced no result', timedOut: false };
     const out = JSON.parse(line.slice(nonce.length)) as DriverOut;
     if (out.refused) return { kind: 'refused', reason: out.reason ?? 'isolation unavailable' };
     return { kind: 'ok', out };
   } catch (e) {
-    return { kind: 'error', reason: `child error: ${(e as Error).message}`.slice(0, 200) };
+    // `execFileAsync` is called above with `killSignal: 'SIGKILL'`, so (unlike
+    // `sandbox.ts`/`llm-agent-sandbox.ts`, which rely on Node's default SIGTERM)
+    // a real wall-clock timeout here surfaces as `signal === 'SIGKILL'`.
+    const err = e as NodeJS.ErrnoException & { killed?: boolean; signal?: string };
+    const timedOut = err.killed === true && err.signal === 'SIGKILL';
+    return { kind: 'error', reason: `child error: ${(e as Error).message}`.slice(0, 200), timedOut };
   }
 }
 
@@ -246,6 +251,7 @@ export async function runVariantTaskAgent(
   const out: DriverOut = res.kind === 'ok'
     ? res.out
     : { solved: false, attemptsUsed: 0, durationMs: 0, log: res.reason };
+  const timedOut = res.kind === 'error' && res.timedOut;
   const blocked = false;
   const startedAt = '1970-01-01T00:00:00.000Z';
   return {
@@ -257,7 +263,7 @@ export async function runVariantTaskAgent(
     stdout: out.log,
     stderr: out.solved ? '' : `task ${task.id} unsolved (${out.attemptsUsed} attempts)`,
     durationMs: out.durationMs,
-    timedOut: false,
+    timedOut,
     blockedActions: blocked ? ['tier2 child blocked'] : [],
   };
 }
