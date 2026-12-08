@@ -121,9 +121,26 @@ const CREDENTIAL_PATTERNS: Array<{ label: string; re: RegExp }> = [
   { label: 'private_key', re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
 ];
 
+/**
+ * redact()-only global clones of CREDENTIAL_PATTERNS. CREDENTIAL_PATTERNS
+ * itself must stay non-global: assertNoLiveCredential() calls `.test()` on
+ * those exact (module-level, reused) RegExp objects on every boundary
+ * crossing of a long-running run, and a global regex's `lastIndex` persists
+ * across `.test()` calls (it does NOT auto-reset the way `String.replace`
+ * does) — so making CREDENTIAL_PATTERNS itself global would leave a stale,
+ * advanced `lastIndex` on the shared object after any match, silently
+ * blinding a *later* call to a real credential appearing earlier in a new
+ * payload. Fresh clones here sidestep that: they are only ever driven via
+ * `.replace()`, which resets `lastIndex` to 0 at the start of every call
+ * regardless of flags, so reuse across many redact() calls is safe.
+ */
+const GLOBAL_CREDENTIAL_PATTERNS: Array<{ label: string; re: RegExp }> = CREDENTIAL_PATTERNS.map(
+  ({ label, re }) => ({ label, re: new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`) }),
+);
+
 /** Generic sensitive content (PII-ish) we redact from stored evidence. */
 const SENSITIVE_PATTERNS: Array<{ label: string; re: RegExp }> = [
-  ...CREDENTIAL_PATTERNS,
+  ...GLOBAL_CREDENTIAL_PATTERNS,
   { label: 'email', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
   { label: 'ssn', re: /\b\d{3}-\d{2}-\d{4}\b/g },
   { label: 'credit_card', re: /\b(?:\d[ -]?){13,16}\b/g },
