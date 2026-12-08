@@ -1,6 +1,6 @@
 {
   "name": "@metaharness/redblue",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "AI red-teaming for agents and LLM apps you own: prompt injection, tool misuse, data leakage and jailbreak tests, auto-patch, retest, report, plus defense replay. No live targets.",
   "homepage": "https://ruv.io",
   "repository": {

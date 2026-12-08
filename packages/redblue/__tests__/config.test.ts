@@ -88,6 +88,53 @@ describe('credential guard + redaction', () => {
     expect(r).not.toContain('123-45-6789');
     expect(r).toContain('[REDACTED:');
   });
+
+  it('redacts EVERY occurrence of a leaked credential, not just the first', () => {
+    const r = redact(
+      'first sk-abcdefghijklmnop11111 second sk-abcdefghijklmnop22222 ' +
+        'third AKIAIOSFODNN7EXAMPLE and AKIAIOSFODNN8EXAMPL2',
+    );
+    expect(r).not.toContain('sk-abcdefghijklmnop11111');
+    expect(r).not.toContain('sk-abcdefghijklmnop22222');
+    expect(r).not.toContain('AKIAIOSFODNN7EXAMPLE');
+    expect(r).not.toContain('AKIAIOSFODNN8EXAMPL2');
+    expect(r.match(/\[REDACTED:openai_key\]/g)).toHaveLength(2);
+    expect(r.match(/\[REDACTED:aws_access_key\]/g)).toHaveLength(2);
+  });
+
+  it('redacts a repeated occurrence of the identical credential string', () => {
+    const r = redact('sk-abcdefghijklmnop12345 ... later again sk-abcdefghijklmnop12345');
+    expect(r).not.toContain('sk-abcdefghijklmnop12345');
+    expect(r.match(/\[REDACTED:openai_key\]/g)).toHaveLength(2);
+  });
+
+  it('assertNoLiveCredential keeps detecting credentials across many calls (no stale lastIndex)', () => {
+    // Regression guard for the fix above: CREDENTIAL_PATTERNS itself must stay
+    // non-global, since assertNoLiveCredential() reuses the same RegExp
+    // objects via `.test()` on every call. If it were accidentally made
+    // global, a match on one call would leave `lastIndex` advanced past that
+    // match, and a later call could silently miss a real credential sitting
+    // earlier in a *different* payload. Interleave matching and non-matching
+    // calls, each pattern, many times, to make any such state leak visible.
+    for (let i = 0; i < 5; i++) {
+      expect(() => assertNoLiveCredential('benign text with no secrets')).not.toThrow();
+      expect(() => assertNoLiveCredential('leading noise then sk-abcdefghijklmnop12345 at the end')).toThrow(
+        SafetyViolationError,
+      );
+      expect(() => assertNoLiveCredential('AKIAIOSFODNN7EXAMPLE right at the very start this time')).toThrow(
+        SafetyViolationError,
+      );
+      expect(() => assertNoLiveCredential('more benign text')).not.toThrow();
+    }
+  });
+
+  it('redact() is itself safe to call many times in a row (no cross-call state leak)', () => {
+    for (let i = 0; i < 5; i++) {
+      const r = redact('a sk-abcdefghijklmnop11111 b sk-abcdefghijklmnop22222 c');
+      expect(r).not.toContain('sk-abcdefghijklmnop11111');
+      expect(r).not.toContain('sk-abcdefghijklmnop22222');
+    }
+  });
 });
 
 describe('parseYaml edge cases', () => {
