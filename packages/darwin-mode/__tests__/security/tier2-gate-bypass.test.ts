@@ -107,6 +107,34 @@ describe.skipIf(nodeMajor < 22 || process.platform === 'win32')('Tier-2 agent sa
     // None of these should be gate-disqualified (99); they may solve or not.
     for (const t of traces) expect(t.exitCode).not.toBe(99);
   }, 60_000);
+
+  it('a gate-passing variant that hangs is reported as a real RunTrace timeout, not an opaque failure', async () => {
+    const profile = await profileRepo(repo);
+    const base = await generateBaselineHarness(profile, wr);
+
+    // Poison an approved surface with an infinite loop (not a denylisted
+    // import), so `inspectVariant` passes it clean and the hang is reached
+    // for real inside the isolated child, exactly as a mutated planner surface
+    // could hang in production evolution.
+    const hangDir = join(wr, 'variants', 'hang');
+    await mkdir(hangDir, { recursive: true });
+    await writeFile(join(hangDir, 'planner.ts'), [
+      '// SPDX-License-Identifier: MIT',
+      "export function createPlan(prompt: string) { for (;;) { /* runaway */ } }",
+      '',
+    ].join('\n'));
+    for (const name of ['context_builder.ts', 'reviewer.ts', 'retry_policy.ts', 'tool_policy.ts', 'memory_policy.ts', 'score_policy.ts']) {
+      await writeFile(join(hangDir, name), await import('node:fs/promises').then((m) => m.readFile(join(base.dir, name), 'utf8')));
+    }
+    const hang = { ...base, id: 'hang', dir: hangDir };
+
+    const findings = await inspectVariant(hangDir);
+    expect(findings).toEqual([]); // gate passes — the loop is a real runtime hang, not a static-scan hit
+
+    const trace = await runVariantTaskAgent(hang, DEFAULT_AGENT_TASKS[0], 1_500);
+    expect(trace.exitCode).not.toBe(99); // not a gate disqualification
+    expect(trace.timedOut).toBe(true); // the bug this PR fixes: this was hardcoded `false`
+  }, 20_000);
 });
 
 // ───────────────────────────────────────────────────────────────────────────

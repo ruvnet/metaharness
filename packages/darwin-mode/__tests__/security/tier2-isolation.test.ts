@@ -135,20 +135,26 @@ export function createPlan() { return reached ? [{ kind: 'verify' }] : []; }\n`,
     if (res.kind === 'ok') expect(res.out.solved).toBe(false);
   });
 
-  it('a runaway variant is killed by the timeout', async () => {
+  it('a runaway variant is killed by the timeout, and the result says so', async () => {
     await writeVariant({ 'planner.ts': `export function createPlan() { for (;;) {} }\n` });
     const t0 = Date.now();
     const res = await spawnIsolatedDriver(variantDir, TASK, { timeoutMs: 1_500 });
     expect(res.kind).toBe('error');
     expect(Date.now() - t0).toBeLessThan(10_000);
+    // Non-vacuous: a real SIGKILL-by-wall-clock-timeout must be distinguishable
+    // from any other child-process failure (OOM, crash, isolation violation).
+    if (res.kind === 'error') expect(res.timedOut).toBe(true);
   });
 
-  it('a memory-hungry variant dies at the heap cap instead of exhausting the host', async () => {
+  it('a memory-hungry variant dies at the heap cap instead of exhausting the host, and is NOT reported as a timeout', async () => {
     await writeVariant({
       'planner.ts': `export function createPlan() { const a: number[][] = []; for (;;) a.push(new Array(1e6).fill(1)); }\n`,
     });
     const res = await spawnIsolatedDriver(variantDir, TASK, { timeoutMs: 30_000, maxOldSpaceMb: 64 });
     expect(res.kind).toBe('error');
+    // An OOM kill is a different failure mode from a wall-clock timeout — must
+    // not be misclassified as `timedOut: true` just because it is also an 'error'.
+    if (res.kind === 'error') expect(res.timedOut).toBe(false);
   }, 40_000);
 
   it('the driver refuses to import a variant when started without the permission model', async () => {
