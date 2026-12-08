@@ -1,7 +1,3 @@
-# 0.4.26 — 2026-12-08
-
-Pin `@metaharness/redblue` to `0.1.9`, which redacts every occurrence of a repeated credential in RedBlue reports (earlier versions scrubbed only the first). No API changes.
-
 # 0.4.25 — 2026-11-22
 
 Hardening: `harness diag` and `harness validate` now read only data (manifest, package.json version) from the directory they inspect and probe the kernel backend with the CLI's own `@metaharness/kernel`. `analyze` / `analyze-repo` / `from-repo` read high-signal files only when they are regular files inside the repo, and refuse to write `repo-profile.json` / `harness-plan.json` through a symlink or other non-regular file. No API changes.
