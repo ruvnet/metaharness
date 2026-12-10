@@ -23,6 +23,7 @@ import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { inventory, analyzeFiles, recommendPlan, type RepoProfile, type HarnessPlan } from './analyze-repo.js';
 import { redactSecretsDeep } from './redact.js';
+import { scanMcp } from './mcp-scan.js';
 import {
   resolveAgentTopology,
   scoreMcpRisk,
@@ -30,6 +31,7 @@ import {
   scorePublishReadiness,
   classifyRepoType,
   type McpSurface,
+  type McpRisk,
 } from './genome-scorers.js';
 
 export type SubcommandResult = { code: number; lines: string[] };
@@ -62,11 +64,60 @@ function round3(x: number): number {
   return Math.round(x * 1000) / 1000;
 }
 
+// Dream Cycle 2026-12-10 (generator-genome). `scoreMcpRisk` is deliberately
+// pure (genome-scorers.ts) and scores only `plan.policy` — the policy
+// MetaHarness is about to RECOMMEND. It never sees a real, already-existing
+// `.claude/settings.json` that a target repo may already have on disk. A
+// repo a human already pointed Claude Code at (or a previously-scaffolded
+// harness being re-analyzed) can carry a live wildcard tool grant or an
+// unrestricted shell allow-rule — `scanMcp()` (shared with `score.ts` and
+// `threat-model.ts`) already detects exactly this via
+// `.claude/settings.json`'s `permissions.allow`, but `harness genome` never
+// called it, so a repo with a genuinely dangerous standing grant could still
+// be classified `local_default_deny` purely because the FUTURE plan looks
+// safe. Matches OWASP's MCP02:2025 "Privilege Escalation via Scope Creep"
+// category and mirrors the identical escalation already shipped in
+// `score.ts::scoreMcpSafety` (#501/#502, 2026-11-13) — same 3 finding ids,
+// same escalate-never-downgrade rule, same `.claude/settings.json`-only
+// scope (deliberately not `scan.worst` wholesale, for the same reason
+// #502's comment gives: several other scanMcp() findings are driven by
+// policy fields or an absent settings.json this function doesn't otherwise
+// score, and escalating on those would flag real harnesses for gaps
+// unrelated to this bug).
+//
+// Disclosed, not fixed here: `buildGenomeReport`'s risk blend gives MCP
+// risk only a 0.3 weight, so a strong publish/test score can still keep a
+// `local_permissive`-escalated repo's overall `risk_score` under the 0.35
+// 'ready' cutoff — the verdict itself isn't capped the way `score.ts`'s
+// grade is (#336/#337). The still-open PR #560 ("genome.ts verdict masks
+// worst-reachable MCP risk") already targets exactly that masking, for the
+// hypothetical-plan case; not duplicated here — once it merges, this
+// escalated `mcp.surface`/`mcp.numeric` feeds its cap for free.
+function escalateMcpRiskFromDisk(dir: string, mcp: McpRisk): McpRisk {
+  const scan = scanMcp(dir);
+  const hasHigh = scan.findings.some((f) => f.id === 'wildcard-tool-perm' || f.id === 'unrestricted-bash-allow');
+  const hasMedium = scan.findings.some((f) => f.id === 'risky-bash-allow');
+  if (hasHigh && mcp.numeric < 0.45) {
+    // Escalate-never-downgrade: only overwrite `surface` when the plan's own
+    // surface was lower-risk than 'local_permissive' to begin with ('off' or
+    // 'local_default_deny', numeric < 0.45). A plan already at 'remote'
+    // (numeric 0.6) must keep ITS OWN, higher-risk label — relabeling it
+    // down to 'local_permissive' because a disk scan also found a wildcard
+    // grant would be a downgrade in disguise, exactly the failure mode this
+    // candidate exists to close everywhere else.
+    return { surface: 'local_permissive', numeric: 0.45 };
+  }
+  if (hasMedium && mcp.numeric < 0.3) {
+    return { surface: mcp.surface, numeric: 0.3 };
+  }
+  return mcp;
+}
+
 export function buildGenomeReport(dir: string, generatedAt: string = new Date().toISOString()): GenomeReport {
   const profile = analyzeFiles(basename(dir), inventory(dir));
   const plan = recommendPlan(profile);
   const topology = resolveAgentTopology(profile, plan);
-  const mcp = scoreMcpRisk(profile, plan);
+  const mcp = escalateMcpRiskFromDisk(dir, scoreMcpRisk(profile, plan));
   const testConf = scoreTestConfidence(profile);
   const publish = scorePublishReadiness(profile, plan);
   // risk = weighted blend: most of the signal comes from publish-readiness
@@ -135,7 +186,12 @@ export function formatGenomeReport(r: GenomeReport): string[] {
   // 3. MCP risk model
   out.push('3. MCP risk model');
   out.push(`   surface:           ${r.genome.mcp_surface}`);
-  out.push(`   numeric risk:      ${pct(scoreMcpRisk(r.profile, r.plan).numeric)}`);
+  // Mirrors `r.genome.mcp_surface` exactly (same escalateMcpRiskFromDisk
+  // call `buildGenomeReport` used) — recomputing via bare `scoreMcpRisk`
+  // here would silently disagree with it whenever disk escalation fired,
+  // the same "text report vs. machine-readable report drift" bug class
+  // this candidate otherwise closes.
+  out.push(`   numeric risk:      ${pct(escalateMcpRiskFromDisk(r.dir, scoreMcpRisk(r.profile, r.plan)).numeric)}`);
   out.push(`   policy:            ${r.plan.riskProfile}`);
   out.push('');
 
