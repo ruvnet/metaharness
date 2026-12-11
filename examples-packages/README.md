@@ -43,6 +43,7 @@ npx @metaharness/example-github      my-bot   # GitHub PR/issue automation (Octo
 npx @metaharness/example-twilio      my-bot   # Twilio SMS/voice (magic test numbers)
 npx @metaharness/example-datadog     my-bot   # Datadog incident triage (read-only)
 npx @metaharness/example-supabase    my-bot   # Supabase RLS-aware data agent
+npx @metaharness/example-floo        my-bot   # Floo app hosting + Postgres via remote MCP
 npx @metaharness/example-huggingface my-bot   # Hugging Face discovery + inference
 npx @metaharness/example-pinecone    my-bot   # Pinecone RAG memory
 npx @metaharness/example-fhir        my-bot   # Health/FHIR (sandbox EHR; not a medical device)

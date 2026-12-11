@@ -1,0 +1,48 @@
+{
+  "author": "rUv <ruv@ruv.net>",
+  "bin": "bin/scaffold.mjs",
+  "bugs": {
+    "url": "https://github.com/ruvnet/metaharness/issues"
+  },
+  "description": "MetaHarness SDK showcase - Floo app deployment agent (remote MCP, managed Postgres, auth, scheduled jobs and storage, verification-gated). Run: npx @metaharness/example-floo my-bot",
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin/**",
+    "README.md",
+    "LICENSE",
+    "assets/**"
+  ],
+  "homepage": "https://ruv.io",
+  "keywords": [
+    "metaharness",
+    "floo",
+    "mcp",
+    "remote-mcp",
+    "postgres",
+    "hosting",
+    "deployment",
+    "sandbox",
+    "ai-agent",
+    "npx",
+    "scaffold",
+    "agent-harness",
+    "agent-scaffold"
+  ],
+  "license": "MIT",
+  "name": "@metaharness/example-floo",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "directory": "examples-packages/example-floo",
+    "type": "git",
+    "url": "https://github.com/ruvnet/metaharness.git"
+  },
+  "scripts": {
+    "smoke": "node --check bin/scaffold.mjs"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
