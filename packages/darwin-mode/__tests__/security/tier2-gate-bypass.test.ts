@@ -19,6 +19,7 @@
 // bypassed, the marker exists after the run; if the gate holds, it does not.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { osIsolation } from '../helpers/tier2-os.js';
 import { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -30,7 +31,7 @@ import { inspectVariant } from '../../src/safety.js';
 
 const nodeMajor = Number(process.versions.node.split('.')[0]);
 
-describe.skipIf(nodeMajor < 22 || process.platform === 'win32')('Tier-2 agent sandbox — ADR-071 gate must run first', () => {
+describe.skipIf(nodeMajor < 22 || process.platform === 'win32' || !osIsolation.ok)('Tier-2 agent sandbox — ADR-071 gate must run first', () => {
   let repo: string;
   let wr: string;
 

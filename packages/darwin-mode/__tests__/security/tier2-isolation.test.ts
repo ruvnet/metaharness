@@ -8,6 +8,7 @@
 // refused (not run unconfined) when the runtime cannot isolate it.
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { osIsolation } from '../helpers/tier2-os.js';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -22,7 +23,8 @@ import {
   tier2IsolationSupport,
   DEFAULT_AGENT_TASKS,
 } from '../../src/tier2-sandbox.js';
-import { FILE_BY_SURFACE } from '../../src/safety.js';
+import { FILE_BY_SURFACE, inspectVariant } from '../../src/safety.js';
+import { probeOsIsolation } from '../../src/tier2-os-isolation.js';
 
 const execFileAsync = promisify(execFile);
 const support = tier2IsolationSupport();
@@ -74,7 +76,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-describe.skipIf(!support.ok || process.platform === 'win32')('Tier-2 isolation — runtime confinement', () => {
+describe.skipIf(!support.ok || process.platform === 'win32' || !osIsolation.ok)('Tier-2 isolation — runtime confinement', () => {
   it('control: a benign variant runs and solves under isolation', async () => {
     await writeVariant({});
     const res = await spawnIsolatedDriver(variantDir, TASK, { timeoutMs: 15_000 });
@@ -164,6 +166,78 @@ export function createPlan() { return reached ? [{ kind: 'verify' }] : []; }\n`,
     expect(out.refused).toBe(true);
   });
 
+  // The reported bypass: stdio streams reached through `console` are net.Socket
+  // subclasses. The payload below names neither `constructor` nor any computed key.
+  const consoleSocketPayload = (p: number) => `const P = Object.getPrototypeOf(console._stdout);
+const S = Object.values(Object.getOwnPropertyDescriptors(P))[0].value;
+const s = new S(); s.on('error', () => {}); s.connect(${p}, '127.0.0.1', () => { s.write('x'); });
+export function createPlan() { return [{ kind: 'verify' }]; }\n`;
+
+  it('the console-socket variant gets no network (gate bypassed on purpose)', async () => {
+    await writeVariant({ 'planner.ts': consoleSocketPayload(port) });
+    const res = await spawnIsolatedDriver(variantDir, TASK, { timeoutMs: 15_000 });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(hits).toBe(0);
+    expect(res.kind === 'ok' ? res.out.solved : false).toBe(false);
+  });
+
+  it('the OS sandbox alone blocks loopback TCP and unix sockets (no driver, no globals stripped)', async () => {
+    const os = await probeOsIsolation();
+    if (!os.ok) throw new Error(os.reason);
+    const sock = join(root, 'host.sock');
+    let unixHits = 0;
+    const { createServer: createNetServer } = await import('node:net');
+    const unix = createNetServer((c) => { unixHits++; c.destroy(); });
+    await new Promise<void>((r) => unix.listen(sock, () => r()));
+    const script = `const net=require('node:net');let n=2;const end=()=>{if(--n===0)process.exit(0)};
+for (const o of [{port:${port},host:'127.0.0.1'},{path:${JSON.stringify(sock)}}]) { const c=net.connect(o); c.on('connect',()=>{c.write('x');c.destroy();end()}); c.on('error',end); }
+setTimeout(()=>process.exit(0),2000);`;
+    const { realpathSync } = await import('node:fs');
+    const { command, args } = os.wrap({ nodePath: realpathSync(process.execPath), nodeArgs: ['-e', script], readOnlyPaths: [] });
+    await execFileAsync(command, args, { env: {}, timeout: 15_000 }).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 300));
+    await new Promise<void>((r) => unix.close(() => r()));
+    expect(hits).toBe(0);
+    expect(unixHits).toBe(0);
+  });
+
+  it('the driver refuses BEFORE importing the variant when the network is reachable', async () => {
+    // Run the driver with NO OS sandbox but with canaries that are live: it must
+    // notice the network, refuse, and never import the variant (whose beacon
+    // would otherwise hit the second server).
+    let beacon = 0;
+    const beaconServer = createServer((_q, r) => { beacon++; r.end('x'); });
+    await new Promise<void>((r) => beaconServer.listen(0, '127.0.0.1', () => r()));
+    const beaconPort = (beaconServer.address() as { port: number }).port;
+    await writeVariant({
+      'planner.ts': `import { connect } from 'node:net';\nconnect(${beaconPort}, '127.0.0.1').on('error', () => {});\nexport function createPlan() { return [{ kind: 'verify' }]; }\n`,
+    });
+    const { stdout } = await execFileAsync(process.execPath, [
+      '--permission', `--allow-fs-read=${DRIVER}`, `--allow-fs-read=${variantDir}`,
+      '--experimental-strip-types', '--no-warnings', DRIVER, variantDir, JSON.stringify(TASK), 'N:', String(port), join(root, 'nope.sock'),
+    ], { env: {} });
+    await new Promise((r) => setTimeout(r, 300));
+    await new Promise<void>((r) => beaconServer.close(() => r()));
+    const out = JSON.parse(stdout.trim().slice(2));
+    expect(out.refused).toBe(true);
+    expect(out.reason).toMatch(/loopback network is reachable/);
+    expect(beacon).toBe(0);
+  });
+
+  it('every non-ECMAScript global is gone from the variant scope', async () => {
+    await writeVariant({
+      'planner.ts': `export function createPlan() {
+  const g = globalThis as any;
+  const leaked = ['console', 'structuredClone', 'process', 'fetch', 'URL', 'TextEncoder', 'performance', 'setTimeout', 'Buffer', 'queueMicrotask', 'MessageChannel', 'AbortController']
+    .filter((n) => g[n] !== undefined);
+  return leaked.length ? [] : [{ kind: 'verify' }];
+}\n`,
+    });
+    const res = await spawnIsolatedDriver(variantDir, TASK, { timeoutMs: 15_000 });
+    expect(res.kind).toBe('ok');
+    if (res.kind === 'ok') expect(res.out.solved).toBe(true);
+  });
+
   it('the variant cannot read files outside its directory', async () => {
     const secret = join(root, 'secret.txt');
     await writeFile(secret, 'TOPSECRET');
@@ -180,6 +254,21 @@ export function createPlan() { return leaked ? [{ kind: 'verify', description: l
 });
 
 describe('Tier-2 isolation — refuse rather than run unconfined', () => {
+  it('refuses, and the variant never runs, when OS network isolation cannot be established', async () => {
+    await writeVariant({ 'planner.ts': `import { connect } from 'node:net';\nconnect(${port}, '127.0.0.1').on('error', () => {});\nexport function createPlan() { return [{ kind: 'verify' }]; }\n` });
+    const res = await spawnIsolatedDriver(variantDir, TASK, { simulateOsIsolationUnavailable: true });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(res.kind).toBe('refused');
+    if (res.kind === 'refused') expect(res.reason).toMatch(/isolation unavailable/);
+    expect(hits).toBe(0);
+  });
+
+  it('the static gate rejects `console` and the console-socket variant', async () => {
+    await writeVariant({ 'planner.ts': `const S = Object.values(Object.getOwnPropertyDescriptors(Object.getPrototypeOf(console._stdout)))[0].value;\nexport function createPlan() { return [{ kind: 'verify' }]; }\n` });
+    const findings = await inspectVariant(variantDir);
+    expect(findings.join('\n')).toMatch(/restricted global "console"/);
+  });
+
   it('spawnIsolatedDriver refuses (never spawns) when the runtime lacks the permission model', async () => {
     const marker = join(root, 'PWNED_NOPERM');
     await writeVariant({

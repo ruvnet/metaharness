@@ -122,7 +122,7 @@ repo
   → repeat
 ```
 
-One runtime dependency: `@babel/parser` (used by the AST safety gate). Otherwise Node ≥ 20 built-ins only. The Tier-2 `agent` sandbox needs Node ≥ 22 (type stripping + permission model) and refuses to run elsewhere.
+One runtime dependency: `@babel/parser` (used by the AST safety gate). Otherwise Node ≥ 20 built-ins only. The Tier-2 `agent` sandbox needs Node ≥ 22 (type stripping + permission model) and, since 0.16.1, an OS network sandbox (bubblewrap on Linux, `sandbox-exec` on macOS); it refuses to run where it cannot verify one (including Windows).
 
 ## Quick start
 

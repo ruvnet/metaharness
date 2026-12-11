@@ -120,13 +120,35 @@ process that is confined independently of the static gate:
 - **Refuse, never degrade**: without a permission model or type stripping,
   Tier-2 execution returns a blocked trace (exit 99) instead of running.
 
-**Network limitation.** On Node 22–24 the permission model does not restrict
-network access. There, network is covered by the static gate, the removal of
-network globals and the resolve hook — not by the permission model. Where Node
-provides a network permission it is denied by default.
+**Network (0.16.1).** Node 22–24's permission model has no network scope and is
+documented as not a sandbox for malicious code. Versions 0.13.0–0.16.0 relied on
+the static gate, removed network globals and the resolve hook, and a variant
+could still reach a socket through an object it already had (for example the
+stdio streams behind `console`). From 0.16.1 the whole Tier-2 child runs inside
+an **OS-enforced network sandbox** and the other layers are the second line:
+
+- **Linux:** bubblewrap (`bwrap`): new user, net, mount, pid and ipc namespaces;
+  no loopback, no host unix sockets (the filesystem is an allowlist: a read-only
+  `/usr`, the node binary, the runner and the variant directory); empty
+  environment; dies with its parent. Install `bubblewrap` (and, on Ubuntu 24.04+,
+  allow unprivileged user namespaces for it) to use Tier-2.
+- **macOS:** `sandbox-exec` with `(deny network*)` (covers unix sockets).
+- **Anywhere else, or if the sandbox cannot be verified:** Tier-2 is **refused**
+  (blocked trace, exit 99, `tier2 isolation unavailable: ...`). It never runs
+  unconfined and `evolve()` does not retry outside the sandbox.
+- **Verified, not assumed:** before first use the sandbox is run around a probe
+  that tries to reach a loopback TCP server and a unix socket owned by the
+  parent; support is reported only if the child ran and the parent saw zero
+  connections. The runner repeats the check inside the child before importing
+  any variant module, and the parent discards the result if either canary was hit.
+- **Global scope:** the runner deletes every global that is not a core ECMAScript
+  built-in (`console`, `structuredClone`, `performance`, timers, ...), and
+  `console`, `structuredClone`, `MessageChannel`, `MessagePort` and `performance`
+  are banned identifiers in the static gate.
 
 Proof: `__tests__/security/tier2-isolation.test.ts` (spawns the driver without
-the static gate in front) and `__tests__/security/ast-gate.test.ts`.
+the static gate in front; CI sets `METAHARNESS_REQUIRE_TIER2_ISOLATION=1` so a
+runner that cannot create the sandbox fails instead of skipping) and `__tests__/security/ast-gate.test.ts`.
 
 ---
 
