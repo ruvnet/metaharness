@@ -27,7 +27,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer as createTcpServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 export type OsIsolationBackend = 'bwrap' | 'sandbox-exec';
 
@@ -48,6 +48,8 @@ export type OsIsolation =
 
 const BWRAP_CANDIDATES = ['/usr/bin/bwrap', '/bin/bwrap', '/usr/local/bin/bwrap'];
 const SANDBOX_EXEC = '/usr/bin/sandbox-exec';
+/** The sandbox's own scratch dir (a path INSIDE the Linux mount namespace, not a host path). */
+const SANDBOX_TMP = posix.sep + 'tmp';
 const MACOS_PROFILE = '(version 1)(allow default)(deny network*)';
 
 /** Paths that Linux dynamic linking needs; all mounted read-only. */
@@ -71,7 +73,7 @@ function bwrapWrap(bwrap: string): (spec: OsLaunchSpec) => { command: string; ar
     const args = [
       '--unshare-all', '--die-with-parent', '--new-session', '--clearenv',
       ...bwrapSystemMounts(),
-      '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
+      '--proc', '/proc', '--dev', '/dev', '--tmpfs', SANDBOX_TMP,
     ];
     // De-duplicate; the node binary is usually already under /usr.
     const seen = new Set<string>();
