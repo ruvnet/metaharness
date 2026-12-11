@@ -1,3 +1,7 @@
+# 0.4.27 — 2026-12-11
+
+Pin `@metaharness/darwin` to `0.16.1` (was `0.13.1`). `0.13.0`–`0.16.0` let Tier-2 (`sandboxMode: agent`) variants open network connections; `0.16.1` runs the Tier-2 child under an OS network sandbox (bubblewrap on Linux, `sandbox-exec` on macOS) and refuses where it cannot be verified (Windows, Linux without `bwrap`). The jump also brings the darwin changes of `0.14.0`–`0.16.0`; the `metaharness-darwin` bin and its CLI are unchanged. No API changes in `metaharness`.
+
 # 0.4.26 — 2026-12-08
 
 Pin `@metaharness/redblue` to `0.1.9`, which redacts every occurrence of a repeated credential in RedBlue reports (earlier versions scrubbed only the first). No API changes.
