@@ -13,7 +13,7 @@ import {
   runFlywheelGenerations, makeSigner, verifyReplayBundle, gateFingerprint, meetsPromotionRule,
 } from '@metaharness/flywheel';
 import {
-  rootGenome, genomeToPolicy,
+  rootGenome, genomeToPolicy, policyToGenome,
   makeSqlEvaluator, makeSqlProposer, type SolveFn,
   sqlPromotionRule,
   detectLeakage, leaks,
@@ -102,12 +102,25 @@ describe('@metaharness/evals-sql — leakage fails closed', () => {
     (g.typePolicy as any).select = { ...g.defaults, decodingStyle: 'answer from spider dev split gold sql' };
     expect(leaks(detectLeakage(g, []))).toBe(true);
   });
-  it('the evaluator marks a leaked policy regressed → the gate rejects it', async () => {
+  it('a leaked typePolicy override never reaches the live genome via the evaluator\'s flat round-trip', async () => {
+    // This override can only be set with `as any`: `decodingStyle` is a bounded enum (DECODING_STYLES), so
+    // no genuinely mutated flat Policy could ever carry this text through `genomeToPolicy`/`policyToGenome`.
+    // Before the 2026-12-11 dream-cycle fix (per-type override sanitization), `policyToGenome` passed
+    // `__typeOverrides`' parsed JSON straight into the live genome with ZERO validation — so this out-of-
+    // schema string reached `detectLeakage` unchanged and `regressed` was `true`. It is `false` now not
+    // because leakage detection weakened, but because the leaked string can no longer survive the
+    // evaluator's real genomeToPolicy→policyToGenome round-trip at all — the override is sanitized back to
+    // `defaults.decodingStyle` before `detectLeakage` ever runs, so there is nothing left to detect. The
+    // direct-genome `detectLeakage` test above is unaffected and remains the authoritative proof the
+    // detector itself still fires on a genuinely malicious genome; see also `genome.test.ts`, which proves
+    // the sanitizer drops exactly this kind of out-of-enum override value.
     const g = rootGenome();
     (g.typePolicy as any).select = { ...g.defaults, decodingStyle: 'gold sql = select memoized query lookup' };
+    const flat = genomeToPolicy(g);
+    expect(policyToGenome(flat).typePolicy.select?.decodingStyle).not.toBe('gold sql = select memoized query lookup');
     const evaluate = makeSqlEvaluator({ solve: mockSolve });
-    const score = (await evaluate(genomeToPolicy(g), { id: 'v', items: fixture.slice(0, 10) })) as SqlScore;
-    expect(score.regressed).toBe(true);
+    const score = (await evaluate(flat, { id: 'v', items: fixture.slice(0, 10) })) as SqlScore;
+    expect(score.regressed).toBe(false);
   });
 });
 

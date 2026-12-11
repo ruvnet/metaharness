@@ -136,10 +136,10 @@ export function policyToGenome(p: Record<string, string>): ExtractPolicyGenome {
   const bool = (v: string | undefined, d: boolean) => (v === undefined ? d : v === 'true');
   const oneOf = <T extends readonly string[]>(arr: T, v: string | undefined, d: T[number]): T[number] =>
     (arr as readonly string[]).includes(v ?? '') ? (v as T[number]) : d;
-  let overrides: Partial<Record<DocType, DocTypePolicy>> = {};
-  try { overrides = p.__docTypeOverrides ? JSON.parse(p.__docTypeOverrides) : {}; } catch { overrides = {}; }
+  let rawDocTypeOverrides: unknown = {};
+  try { rawDocTypeOverrides = p.__docTypeOverrides ? JSON.parse(p.__docTypeOverrides) : {}; } catch { rawDocTypeOverrides = {}; }
   return {
-    docTypePolicy: overrides,
+    docTypePolicy: sanitizeDocTypeOverrides(rawDocTypeOverrides),
     defaults: {
       extractionStyle: oneOf(EXTRACTION_STYLES, p.extractionStyle, DEFAULT_DOCTYPE_POLICY.extractionStyle),
       schemaStrictness: oneOf(SCHEMA_STRICTNESS, p.schemaStrictness, DEFAULT_DOCTYPE_POLICY.schemaStrictness),
@@ -161,3 +161,52 @@ export function policyToGenome(p: Record<string, string>): ExtractPolicyGenome {
 
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 export const clampInt = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.round(x)));
+
+const DOC_TYPE_SET = new Set<string>(DOC_TYPES);
+
+/** `__docTypeOverrides` is opaque JSON carried verbatim through the flat `Policy` (see `genomeToPolicy`) —
+ *  unlike every other lever above, it was never validated against this genome's own schema before being
+ *  merged live by `policyFor()`. A mutated/replayed/hand-edited flat Policy could smuggle an out-of-enum
+ *  `extractionStyle`, a non-finite `escalationThreshold`, or an unrecognized doc-type key straight into the
+ *  resolved per-doc-type policy, bypassing every `oneOf`/`clamp01`/`clampInt` guard `defaults` already gets.
+ *  Validate each field with the SAME guard `defaults` uses; a missing or invalid field is simply omitted
+ *  (not substituted) so `policyFor()`'s existing `{...defaults, ...override}` spread falls back to the
+ *  already-validated default for that one field, exactly as an invalid top-level flat lever already does. */
+function sanitizeDocTypeOverride(raw: unknown): Partial<DocTypePolicy> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const v = raw as Record<string, unknown>;
+  const out: Partial<DocTypePolicy> = {};
+  if (typeof v.extractionStyle === 'string' && (EXTRACTION_STYLES as readonly string[]).includes(v.extractionStyle)) {
+    out.extractionStyle = v.extractionStyle as ExtractionStyle;
+  }
+  if (typeof v.schemaStrictness === 'string' && (SCHEMA_STRICTNESS as readonly string[]).includes(v.schemaStrictness)) {
+    out.schemaStrictness = v.schemaStrictness as SchemaStrictness;
+  }
+  if (typeof v.verificationMode === 'string' && (VERIFICATION_MODES as readonly string[]).includes(v.verificationMode)) {
+    out.verificationMode = v.verificationMode as VerificationMode;
+  }
+  if (typeof v.escalationThreshold === 'number' && Number.isFinite(v.escalationThreshold)) {
+    out.escalationThreshold = clamp01(v.escalationThreshold);
+  }
+  if (typeof v.maxCandidates === 'number' && Number.isFinite(v.maxCandidates)) {
+    out.maxCandidates = clampInt(v.maxCandidates, 1, 8);
+  }
+  if (typeof v.confidenceRule === 'string' && (CONFIDENCE_RULES as readonly string[]).includes(v.confidenceRule)) {
+    out.confidenceRule = v.confidenceRule as ConfidenceRule;
+  }
+  if (typeof v.abstainThreshold === 'number' && Number.isFinite(v.abstainThreshold)) {
+    out.abstainThreshold = clamp01(v.abstainThreshold);
+  }
+  return out;
+}
+
+function sanitizeDocTypeOverrides(raw: unknown): Partial<Record<DocType, DocTypePolicy>> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Partial<Record<DocType, DocTypePolicy>> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!DOC_TYPE_SET.has(key)) continue; // unrecognized doc type: drop, never smuggle through
+    const sanitized = sanitizeDocTypeOverride(value);
+    if (Object.keys(sanitized).length > 0) out[key as DocType] = sanitized as DocTypePolicy;
+  }
+  return out;
+}

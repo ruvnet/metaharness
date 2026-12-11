@@ -143,10 +143,10 @@ export function policyToGenome(p: Record<string, string>): ToolcallPolicyGenome 
   const bool = (v: string | undefined, d: boolean) => (v === undefined ? d : v === 'true');
   const oneOf = <T extends readonly string[]>(arr: T, v: string | undefined, d: T[number]): T[number] =>
     (arr as readonly string[]).includes(v ?? '') ? (v as T[number]) : d;
-  let overrides: Partial<Record<Category, CategoryPolicy>> = {};
-  try { overrides = p.__categoryOverrides ? JSON.parse(p.__categoryOverrides) : {}; } catch { overrides = {}; }
+  let rawCategoryOverrides: unknown = {};
+  try { rawCategoryOverrides = p.__categoryOverrides ? JSON.parse(p.__categoryOverrides) : {}; } catch { rawCategoryOverrides = {}; }
   return {
-    categoryPolicy: overrides,
+    categoryPolicy: sanitizeCategoryOverrides(rawCategoryOverrides),
     defaults: {
       selectionStyle: oneOf(SELECTION_STYLES, p.selectionStyle, DEFAULT_CATEGORY_POLICY.selectionStyle),
       argFormat: oneOf(ARG_FORMATS, p.argFormat, DEFAULT_CATEGORY_POLICY.argFormat),
@@ -169,3 +169,55 @@ export function policyToGenome(p: Record<string, string>): ToolcallPolicyGenome 
 
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 export const clampInt = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.round(x)));
+
+const CATEGORY_SET = new Set<string>(CATEGORIES);
+
+/** `__categoryOverrides` is opaque JSON carried verbatim through the flat `Policy` (see `genomeToPolicy`) —
+ *  unlike every other lever above, it was never validated against this genome's own schema before being
+ *  merged live by `policyFor()`. A mutated/replayed/hand-edited flat Policy could smuggle an out-of-enum
+ *  `selectionStyle`, a non-finite `escalationThreshold`, or an unrecognized category key straight into the
+ *  resolved per-category policy, bypassing every `oneOf`/`clamp01`/`clampInt` guard `defaults` already gets.
+ *  Validate each field with the SAME guard `defaults` uses; a missing or invalid field is simply omitted
+ *  (not substituted) so `policyFor()`'s existing `{...defaults, ...override}` spread falls back to the
+ *  already-validated default for that one field, exactly as an invalid top-level flat lever already does. */
+function sanitizeCategoryOverride(raw: unknown): Partial<CategoryPolicy> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const v = raw as Record<string, unknown>;
+  const out: Partial<CategoryPolicy> = {};
+  if (typeof v.selectionStyle === 'string' && (SELECTION_STYLES as readonly string[]).includes(v.selectionStyle)) {
+    out.selectionStyle = v.selectionStyle as SelectionStyle;
+  }
+  if (typeof v.argFormat === 'string' && (ARG_FORMATS as readonly string[]).includes(v.argFormat)) {
+    out.argFormat = v.argFormat as ArgFormat;
+  }
+  if (typeof v.verificationMode === 'string' && (VERIFICATION_MODES as readonly string[]).includes(v.verificationMode)) {
+    out.verificationMode = v.verificationMode as VerificationMode;
+  }
+  if (typeof v.escalationThreshold === 'number' && Number.isFinite(v.escalationThreshold)) {
+    out.escalationThreshold = clamp01(v.escalationThreshold);
+  }
+  if (typeof v.maxCandidates === 'number' && Number.isFinite(v.maxCandidates)) {
+    out.maxCandidates = clampInt(v.maxCandidates, 1, 8);
+  }
+  if (typeof v.confidenceRule === 'string' && (CONFIDENCE_RULES as readonly string[]).includes(v.confidenceRule)) {
+    out.confidenceRule = v.confidenceRule as ConfidenceRule;
+  }
+  if (typeof v.abstainThreshold === 'number' && Number.isFinite(v.abstainThreshold)) {
+    out.abstainThreshold = clamp01(v.abstainThreshold);
+  }
+  if (typeof v.maxRetries === 'number' && Number.isFinite(v.maxRetries)) {
+    out.maxRetries = clampInt(v.maxRetries, 0, 4);
+  }
+  return out;
+}
+
+function sanitizeCategoryOverrides(raw: unknown): Partial<Record<Category, CategoryPolicy>> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Partial<Record<Category, CategoryPolicy>> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!CATEGORY_SET.has(key)) continue; // unrecognized category: drop, never smuggle through
+    const sanitized = sanitizeCategoryOverride(value);
+    if (Object.keys(sanitized).length > 0) out[key as Category] = sanitized as CategoryPolicy;
+  }
+  return out;
+}
