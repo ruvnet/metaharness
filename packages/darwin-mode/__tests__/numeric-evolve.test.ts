@@ -199,4 +199,75 @@ describe('evolveNumeric', () => {
     // Baseline stays the winner since every child was regressed/worse.
     expect(result.winner!.variant.id).toBe(result.baseline.variant.id);
   });
+
+  // ADR-272's `NumericScoreCard` doc comment says this evidence shape is
+  // "shaped to plug directly into a `ruviewPromotionRule`-style gate...
+  // same fields as `harness/ruview/flywheel/gate.mjs`'s `evaluateGenome`" —
+  // but `evolveNumeric`'s promotion check only ever compared `primary`,
+  // leaving `costPerWin` (and `noopRate`) defined but never read. These two
+  // tests pin the `costPerWin` half of that gap: a `primary`-tied child that
+  // is strictly cheaper must promote (mirroring `gate.ts`'s tie-break), a
+  // tied-but-not-cheaper child must still reject, a tied-but-cheaper child
+  // that is also `regressed` must still hard-fail, and the tie-break must
+  // never leak into the off-tie direction.
+  it('promotes a primary-tied-but-cheaper child, rejects a tied-but-not-cheaper child, and still hard-fails a tied-but-cheaper-and-regressed child', async () => {
+    const workRoot = await tmpDir();
+    const scores: Record<string, NumericScoreCard> = {
+      baseline: { variantId: 'baseline', primary: 0, regressed: false, noopRate: 0, costPerWin: 1 },
+      g1_v0: { variantId: 'g1_v0', primary: 0, regressed: false, noopRate: 0, costPerWin: 0.5 }, // tied + cheaper -> promote
+      g1_v1: { variantId: 'g1_v1', primary: 0, regressed: false, noopRate: 0, costPerWin: 1 }, // tied, not cheaper -> reject
+      g1_v2: { variantId: 'g1_v2', primary: 0, regressed: true, noopRate: 0, costPerWin: 0.2 }, // tied + cheaper but regressed -> reject
+    };
+    // Generation-2 children are also evaluated by the loop (to pick generation
+    // 3's parents); their own scores don't matter for this assertion — only
+    // which generation-1 variant they descend from — so fall back to a clearly
+    // worse, non-regressed score for anything not explicitly listed above.
+    const fallback: NumericScoreCard = { variantId: 'fallback', primary: -999, regressed: false, noopRate: 0, costPerWin: 999 };
+    const byId: NumericEvaluator = {
+      async evaluate(_genome: NumericGenome, variantId: string): Promise<NumericScoreCard> {
+        return scores[variantId] ?? fallback;
+      },
+    };
+    const result = await evolveNumeric({
+      genomeSpec: SPEC,
+      evaluator: byId,
+      generations: 2,
+      childrenPerGeneration: 3,
+      seed: 0,
+      workRoot,
+    });
+    const gen2 = result.records.filter((r) => r.variant.generation === 2);
+    expect(gen2.length).toBeGreaterThan(0);
+    // Every generation-2 child's parent must be g1_v0 — the only tied-but-
+    // cheaper, non-regressed child. Any other parentId means the real
+    // improvement was missed and the loop fell through to the (cost-blind)
+    // stall fallback instead of promoting it directly.
+    for (const r of gen2) expect(r.variant.parentId).toBe('g1_v0');
+  });
+
+  it('never lets the cost tie-break leak into the off-tie direction: a strictly-worse-primary child is not promoted for being cheaper, and a strictly-better-primary child is still promoted regardless of cost', async () => {
+    const workRoot = await tmpDir();
+    const scores: Record<string, NumericScoreCard> = {
+      baseline: { variantId: 'baseline', primary: 0, regressed: false, noopRate: 0, costPerWin: 1 },
+      g1_v0: { variantId: 'g1_v0', primary: 5, regressed: false, noopRate: 0, costPerWin: 10 }, // strictly better primary, worse cost -> still promote
+      g1_v1: { variantId: 'g1_v1', primary: -5, regressed: false, noopRate: 0, costPerWin: 0.01 }, // strictly worse primary, far cheaper -> must NOT promote
+    };
+    const fallback: NumericScoreCard = { variantId: 'fallback', primary: -999, regressed: false, noopRate: 0, costPerWin: 999 };
+    const byId: NumericEvaluator = {
+      async evaluate(_genome: NumericGenome, variantId: string): Promise<NumericScoreCard> {
+        return scores[variantId] ?? fallback;
+      },
+    };
+    const result = await evolveNumeric({
+      genomeSpec: SPEC,
+      evaluator: byId,
+      generations: 2,
+      childrenPerGeneration: 2,
+      seed: 0,
+      workRoot,
+    });
+    const gen2 = result.records.filter((r) => r.variant.generation === 2);
+    expect(gen2.length).toBeGreaterThan(0);
+    for (const r of gen2) expect(r.variant.parentId).toBe('g1_v0');
+  });
 });
