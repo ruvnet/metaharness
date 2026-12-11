@@ -1,3 +1,13 @@
+# 0.16.1 (2026-12-11)
+
+Tier-2 network isolation. **Upgrade from 0.13.0–0.16.0 if you run the `agent` sandbox on variants you do not fully trust.** Tier 1 and the other sandboxes are unaffected.
+
+- **Fix.** In 0.13.0–0.16.0 a Tier-2 variant could open outbound network connections through an object it already had in scope (the stdio streams behind `console`), with no import and nothing the static gate flagged. Node 22–24's permission model has no network scope, so the earlier layers could not stop it.
+- **OS-enforced network denial.** The Tier-2 child now runs under bubblewrap (Linux) or `sandbox-exec` (macOS): no network, no loopback, no unix sockets; on Linux an allowlist-only filesystem. Support is verified by running the sandbox against loopback and unix-socket canaries before first use, and again inside the child before any variant module is imported.
+- **Behaviour change.** Where that sandbox cannot be established (Windows, Linux without `bwrap` or without unprivileged user namespaces, a failed probe) Tier-2 is **refused**: a blocked trace with exit code 99, no variant code runs, and `evolve()` does not retry unconfined. Install `bubblewrap` on Linux to keep using `sandboxMode: 'agent'`.
+- **Smaller global scope.** The runner now deletes every global that is not a core ECMAScript built-in (`console`, `structuredClone`, `performance`, ...), and `console`, `structuredClone`, `MessageChannel`, `MessagePort` and `performance` are banned identifiers in the static gate.
+- New exports: `probeOsIsolation`, `verifyOsIsolation`, `unverifiedOsIsolation`, `startCanary`, `resetOsIsolationProbe`. `spawnIsolatedDriver` takes a test-only `simulateOsIsolationUnavailable`.
+
 # 0.16.0 (2026-11-20)
 
 SIM fixes and durability follow-ups. **Upgrade from 0.15.0 if you use SIM (`sim` config, `SimMemory` or `SimJournal`).** Default Darwin use (no `sim`, or `mode: off`) was never affected.

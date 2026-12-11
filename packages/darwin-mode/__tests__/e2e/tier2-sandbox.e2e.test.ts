@@ -7,6 +7,7 @@
 // drives the outcome. Requires Node ≥ 22; skipped otherwise.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { osIsolation } from '../helpers/tier2-os.js';
 import { mkdtemp, mkdir, writeFile, readFile, rm, cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,7 +25,7 @@ const solved = (traces: { exitCode: number }[]) => traces.filter((t) => t.exitCo
 // Mode's real-execution sandbox is Linux/macOS-oriented (it ultimately shells to
 // docker + posix tooling for the SWE-bench arc); the test runs + passes on
 // linux/macos Node 22, which is the supported substrate.
-describe.skipIf(nodeMajor < 22 || process.platform === 'win32')('Tier-2 agent sandbox (real surface-code execution)', () => {
+describe.skipIf(nodeMajor < 22 || process.platform === 'win32' || !osIsolation.ok)('Tier-2 agent sandbox (real surface-code execution)', () => {
   let repo: string;
   let wr: string;
 

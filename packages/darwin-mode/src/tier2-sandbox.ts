@@ -6,8 +6,14 @@
 //
 //   - Node permission model (`--permission`): filesystem READ limited to the
 //     driver file and the variant directory; NO filesystem write, child
-//     process, worker, native addon or WASI grants. On Node versions with a
-//     network permission, network is denied too.
+//     process, worker, native addon or WASI grants. The permission model has
+//     NO network scope on Node 22-24 and is not a sandbox, so it is only the
+//     second layer.
+//   - OS-enforced network denial (tier2-os-isolation.ts): the whole child runs
+//     under bubblewrap (Linux) or sandbox-exec (macOS) with no network, no
+//     loopback, no unix sockets and, on Linux, an allowlist-only filesystem. The
+//     launcher is VERIFIED by running it before the first use. Where it cannot
+//     be established (e.g. Windows, no bwrap) Tier-2 is refused.
 //   - `--disallow-code-generation-from-strings`: eval / Function-constructor
 //     style code construction throws.
 //   - `--max-old-space-size` heap cap; wall-clock timeout with SIGKILL.
@@ -27,11 +33,14 @@
 
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
-import { resolve as resolvePath } from 'node:path';
+import { copyFileSync, existsSync, realpathSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join as joinPath, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { inspectVariant } from './safety.js';
+import { probeOsIsolation, startCanary } from './tier2-os-isolation.js';
 import type { HarnessVariant, RunTrace } from './types.js';
 
 const execFileAsync = promisify(execFile);
@@ -136,56 +145,93 @@ export async function spawnIsolatedDriver(
     env?: NodeJS.ProcessEnv;
     /** Override the runtime's flag set (tests / diagnostics). */
     nodeFlags?: ReadonlySet<string>;
+    /** Tests only: behave as if no OS network isolation could be established. */
+    simulateOsIsolationUnavailable?: boolean;
   } = {},
 ): Promise<IsolatedDriverResult> {
   const support = tier2IsolationSupport(opts.nodeFlags);
   if (!support.ok) return { kind: 'refused', reason: `isolation unavailable: ${support.reason}` };
   if (!existsSync(DRIVER)) return { kind: 'refused', reason: 'isolation unavailable: tier2 driver not built' };
 
+  // OS-enforced network denial is mandatory. No variant code is imported, and no
+  // node process is even started, unless the launcher is VERIFIED to work here.
+  const os = opts.simulateOsIsolationUnavailable
+    ? ({ ok: false, reason: 'OS network isolation unavailable: simulated' } as const)
+    : await probeOsIsolation();
+  if (!os.ok) return { kind: 'refused', reason: `isolation unavailable: ${os.reason}` };
+
   let dir: string;
-  let driver: string;
+  let driverSrc: string;
+  let nodePath: string;
   try {
     dir = realpathSync(resolvePath(variantDir));
-    driver = realpathSync(DRIVER);
+    driverSrc = realpathSync(DRIVER);
+    nodePath = realpathSync(process.execPath);
   } catch {
     return { kind: 'error', reason: 'variant directory unresolvable' };
   }
   // A comma would split an --allow-fs-read list on some Node versions.
-  if (dir.includes(',') || driver.includes(',')) {
+  if (dir.includes(',') || driverSrc.includes(',')) {
     return { kind: 'refused', reason: 'isolation unavailable: path contains a comma' };
   }
 
-  const nonce = `@@T2-${randomBytes(12).toString('hex')}@@`;
-  const maxOld = Math.max(32, Math.floor(opts.maxOldSpaceMb ?? TIER2_MAX_OLD_SPACE_MB));
-  const args = [
-    support.permissionFlag,
-    `--allow-fs-read=${driver}`,
-    `--allow-fs-read=${dir}`,
-    '--disallow-code-generation-from-strings',
-    `--max-old-space-size=${maxOld}`,
-    '--experimental-strip-types',
-    '--no-warnings',
-    driver,
-    dir,
-    JSON.stringify(task),
-    nonce,
-  ];
+  // The runner is copied into a disposable scratch directory as a standalone
+  // ES module (.mjs), so the sandbox only needs that one file, not its package.
+  const scratch = await mkdtemp(joinPath(tmpdir(), 'darwin-t2-'));
+  const canary = await startCanary();
   try {
-    const { stdout } = await execFileAsync(process.execPath, args, {
-      timeout: opts.timeoutMs ?? 10_000,
-      killSignal: 'SIGKILL',
-      env: opts.env ?? {},
-      cwd: dir,
-      maxBuffer: 1 << 20,
-      windowsHide: true,
-    });
-    const line = stdout.split('\n').reverse().find((l) => l.startsWith(nonce));
-    if (!line) return { kind: 'error', reason: 'driver produced no result' };
-    const out = JSON.parse(line.slice(nonce.length)) as DriverOut;
-    if (out.refused) return { kind: 'refused', reason: out.reason ?? 'isolation unavailable' };
-    return { kind: 'ok', out };
-  } catch (e) {
-    return { kind: 'error', reason: `child error: ${(e as Error).message}`.slice(0, 200) };
+    let scratchReal: string;
+    try {
+      scratchReal = realpathSync(scratch);
+    } catch {
+      return { kind: 'error', reason: 'scratch directory unresolvable' };
+    }
+    const driver = joinPath(scratchReal, 'tier2-driver.mjs');
+    if (driver.includes(',')) return { kind: 'refused', reason: 'isolation unavailable: path contains a comma' };
+    copyFileSync(driverSrc, driver);
+
+    const nonce = `@@T2-${randomBytes(12).toString('hex')}@@`;
+    const maxOld = Math.max(32, Math.floor(opts.maxOldSpaceMb ?? TIER2_MAX_OLD_SPACE_MB));
+    const nodeArgs = [
+      support.permissionFlag,
+      `--allow-fs-read=${driver}`,
+      `--allow-fs-read=${dir}`,
+      '--disallow-code-generation-from-strings',
+      `--max-old-space-size=${maxOld}`,
+      '--experimental-strip-types',
+      '--no-warnings',
+      driver,
+      dir,
+      JSON.stringify(task),
+      nonce,
+      String(canary.port),
+      canary.socketPath,
+    ];
+    const { command, args } = os.wrap({ nodePath, nodeArgs, readOnlyPaths: [driver, dir], cwd: dir });
+    try {
+      const { stdout } = await execFileAsync(command, args, {
+        timeout: opts.timeoutMs ?? 10_000,
+        killSignal: 'SIGKILL',
+        env: opts.env ?? {},
+        cwd: dir,
+        maxBuffer: 1 << 20,
+        windowsHide: true,
+      });
+      // Defence in depth: if anything reached the parent-owned canaries, the
+      // sandbox did not hold and the result cannot be trusted.
+      if (canary.hits() > 0) return { kind: 'refused', reason: 'isolation unavailable: network canary was reached' };
+      const line = stdout.split('\n').reverse().find((l) => l.startsWith(nonce));
+      if (!line) return { kind: 'error', reason: 'driver produced no result' };
+      const out = JSON.parse(line.slice(nonce.length)) as DriverOut;
+      if (out.refused) return { kind: 'refused', reason: out.reason ?? 'isolation unavailable' };
+      return { kind: 'ok', out };
+    } catch (e) {
+      if (canary.hits() > 0) return { kind: 'refused', reason: 'isolation unavailable: network canary was reached' };
+      return { kind: 'error', reason: `child error: ${(e as Error).message}`.slice(0, 200) };
+    }
+  } finally {
+    await canary.close();
+    await rm(scratch, { recursive: true, force: true });
   }
 }
 

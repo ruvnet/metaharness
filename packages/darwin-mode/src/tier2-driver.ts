@@ -10,20 +10,27 @@
 //   argv[2] = variant directory (contains the 7 surface .ts files)
 //   argv[3] = task JSON: { prompt, files, buggyFile, classification, failAttempts, backoffMs }
 //   argv[4] = output nonce (the result line is prefixed with it)
+//   argv[5] = TCP port of the parent's loopback canary (must be unreachable)
+//   argv[6] = path of the parent's unix-socket canary (must be unreachable)
 //
 // Before any variant module is imported the driver:
 //   1. verifies it really is confined (permission model active; no fs write,
 //      child process, worker, addon or WASI grant) and refuses to run otherwise;
 //   2. installs a module-resolution hook (when available) that only resolves
 //      the variant's own surface files — no builtins, no packages;
-//   3. removes ambient capabilities from the global scope (process, network
-//      globals, timers) so variant code cannot reach them even by indirection.
+//   3. removes ambient capabilities from the global scope: everything that is
+//      not a core ECMAScript built-in is deleted (process, console, timers,
+//      network globals, structuredClone, ...), so variant code cannot reach
+//      them even by indirection;
+//   4. proves the OS network sandbox is real by trying to reach loopback and
+//      unix-socket canaries owned by the parent, and refuses if either answers.
 //
 // Standalone: imports ONLY node builtins (no package imports), so the child
 // needs nothing from dist except this file. Deterministic (durationMs derived
 // from the loop, not wall-clock) ⇒ reproducible.
 
 import * as nodeModule from 'node:module';
+import { connect as netConnect } from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -62,6 +69,48 @@ function isolationProblem(): string | undefined {
   return undefined;
 }
 
+/** Try to reach a canary; resolves true ONLY if the connection was accepted. */
+function reaches(opts: { port: number; host: string } | { path: string }): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (v: boolean): void => { if (!settled) { settled = true; resolve(v); } };
+    try {
+      const sock = netConnect(opts);
+      sock.on('connect', () => { sock.destroy(); finish(true); });
+      sock.on('error', () => finish(false));
+      setTimeout(() => { sock.destroy(); finish(false); }, 1500);
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+/** Refuse unless the OS sandbox demonstrably blocks the network. Runs BEFORE any variant import. */
+async function networkProblem(): Promise<string | undefined> {
+  const port = Number(argv[5]);
+  const sockPath = argv[6] ?? '';
+  if (!Number.isInteger(port) || port <= 0 || !sockPath) return 'network canary not provided';
+  if (await reaches({ port, host: '127.0.0.1' })) return 'loopback network is reachable';
+  if (await reaches({ path: sockPath })) return 'unix sockets are reachable';
+  return undefined;
+}
+
+/** Core ECMAScript globals the variant may see. Everything else is removed. */
+const ALLOWED_GLOBALS: ReadonlySet<string> = new Set([
+  'globalThis', 'undefined', 'NaN', 'Infinity',
+  'Object', 'Function', 'Array', 'String', 'Boolean', 'Number', 'BigInt', 'Symbol',
+  'Date', 'RegExp', 'Error', 'AggregateError', 'EvalError', 'RangeError', 'ReferenceError',
+  'SyntaxError', 'TypeError', 'URIError', 'Promise', 'Map', 'Set', 'WeakMap', 'WeakSet',
+  'WeakRef', 'FinalizationRegistry', 'ArrayBuffer', 'DataView', 'Int8Array', 'Uint8Array',
+  'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array',
+  'Float32Array', 'Float64Array', 'BigInt64Array', 'BigUint64Array', 'JSON', 'Math',
+  'Intl', 'Reflect', 'Proxy', 'Iterator',
+  'isNaN', 'isFinite', 'parseInt', 'parseFloat', 'encodeURI', 'encodeURIComponent',
+  'decodeURI', 'decodeURIComponent', 'escape', 'unescape', 'eval',
+  // Node's own TypeScript stripper needs WebAssembly (variants are still banned from naming it).
+  'WebAssembly',
+]);
+
 function installResolveHook(variantDir: string): void {
   const registerHooks = (nodeModule as unknown as {
     registerHooks?: (h: {
@@ -81,7 +130,19 @@ function installResolveHook(variantDir: string): void {
 
 function removeAmbientCapabilities(): void {
   const g = globalThis as unknown as Record<string, unknown>;
+  // Allowlist: delete every own global that is not a core ECMAScript built-in.
+  for (const name of Reflect.ownKeys(g)) {
+    if (typeof name === 'string' && !ALLOWED_GLOBALS.has(name)) {
+      try {
+        Object.defineProperty(g, name, { value: undefined, writable: false, configurable: false, enumerable: false });
+      } catch {
+        try { delete g[name]; } catch { /* best effort */ }
+      }
+    }
+  }
+  // Belt and braces: the names that matter most, explicitly.
   for (const name of [
+    'console',
     'process', 'fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest', 'WebSocketStream',
     'Request', 'Response', 'Headers', 'FormData', 'navigator',
     'setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask',
@@ -102,6 +163,11 @@ async function main(): Promise<void> {
   const problem = isolationProblem();
   if (problem) {
     emit({ refused: true, reason: `isolation unavailable: ${problem}`, solved: false, attemptsUsed: 0, durationMs: 0, log: '' });
+    return;
+  }
+  const netProblem = await networkProblem();
+  if (netProblem) {
+    emit({ refused: true, reason: `isolation unavailable: ${netProblem}`, solved: false, attemptsUsed: 0, durationMs: 0, log: '' });
     return;
   }
 

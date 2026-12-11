@@ -42,6 +42,8 @@ export const BANNED_IDENTIFIERS: ReadonlySet<string> = new Set([
   'importScripts', 'Worker', 'BroadcastChannel',
   'setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask',
   'Deno', 'Bun',
+  // console reaches the process stdio streams (net.Socket subclasses) -> sockets.
+  'console', 'structuredClone', 'MessageChannel', 'MessagePort', 'performance',
 ]);
 
 /** Member names that lead to constructors, prototypes, or runtime internals. */

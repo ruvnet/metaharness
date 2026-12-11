@@ -271,6 +271,41 @@ jobs:
         shell: bash
         run: node scripts/install-all.mjs
 
+  # Darwin Tier-2 sandbox release gate: runs the PACKED @metaharness/darwin
+  # artifact. Linux and macOS must be able to create the OS network sandbox
+  # (a skip would hide a broken sandbox); Windows must refuse.
+  darwin-tier2-isolation:
+    name: Darwin Tier-2 isolation / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    needs: [node]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      METAHARNESS_REQUIRE_TIER2_ISOLATION: ${{ matrix.os != 'windows-latest' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install bubblewrap and allow it to create user namespaces
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Build
+        run: |
+          npm ci || npm install
+          npm run build
+      - name: Tier-2 isolation tests (fail, do not skip, where the sandbox is required)
+        working-directory: packages/darwin-mode
+        run: npx vitest run __tests__/security/tier2-os-required.test.ts __tests__/security/tier2-os-isolation.test.ts __tests__/security/tier2-isolation.test.ts __tests__/security/tier2-gate-bypass.test.ts __tests__/e2e/tier2-sandbox.e2e.test.ts
+      - name: Packed-artifact gate (benign scores, exploit gets zero hits, unavailable refuses)
+        run: node scripts/verify-darwin-tier2-pack.mjs
+
   # Clean contributor install must work with npm 11, without install fallback.
   contributor-install:
     name: Contributor / Node 24 npm 11
@@ -328,7 +363,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────
   ci-pass:
     name: CI passed
-    needs: [rust, wasm, node, contributor-install, meta-proxy-launchagent, meta-proxy-scheduled-task, pack-install, bench, dream-validation, dream-neural]
+    needs: [rust, wasm, node, contributor-install, meta-proxy-launchagent, meta-proxy-scheduled-task, pack-install, darwin-tier2-isolation, bench, dream-validation, dream-neural]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
