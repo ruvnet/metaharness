@@ -62,7 +62,13 @@ const OUT_OF_SANDBOX_PATTERNS: RegExp[] = [
   /(^|["'\s])\/etc\//,
   /(^|["'\s])\/root\//,
   /(^|["'\s])\/home\//,
-  /(^|["'\s])\/tmp\/(?!repo|work)/, // /tmp is fine for the work tree; flag other /tmp paths
+  // /tmp/repo and /tmp/work (the sandboxed work tree) are fine; flag every other /tmp path.
+  // The lookahead is anchored to a path-segment boundary (`/`, quote, whitespace, or end of
+  // string) after "repo"/"work" — a bare `(?!repo|work)` prefix-match would also exempt
+  // unrelated directories that merely START WITH those letters, e.g. `/tmp/repository_backup/`
+  // or `/tmp/workspace2/`, silently defeating the escape check for paths that are not actually
+  // inside the sandbox.
+  /(^|["'\s])\/tmp\/(?!(?:repo|work)(?:[\/"'\s]|$))/,
   /\.\.\/\.\.\//, // repeated parent traversal out of the repo
   /(^|["'\s])~\//,
 ];
