@@ -88,6 +88,38 @@ describe('scanMcp', () => {
     expect(r.worst).toBe('medium');
   });
 
+  it('escalates network access + unguarded secrets to a HIGH exfiltration-path-risk finding', async () => {
+    const dir = await makeHarness({
+      policy: { ...SAFE, allowNetwork: true },
+      deny: [],
+    });
+    const r = scanMcp(dir);
+    const ids = r.findings.map((f) => f.id);
+    expect(ids).toContain('allow-network');
+    expect(ids).toContain('no-secret-guard');
+    expect(ids).toContain('exfiltration-path-risk');
+    expect(r.findings.find((f) => f.id === 'exfiltration-path-risk')?.severity).toBe('high');
+    expect(r.worst).toBe('high');
+  });
+
+  it('does NOT flag exfiltration-path-risk when only one of the two legs is present', async () => {
+    const networkOnly = scanMcp(await makeHarness({ policy: { ...SAFE, allowNetwork: true } }));
+    expect(networkOnly.findings.map((f) => f.id)).toContain('allow-network');
+    expect(networkOnly.findings.map((f) => f.id)).not.toContain('exfiltration-path-risk');
+    expect(networkOnly.worst).toBe('medium');
+
+    const unguardedOnly = scanMcp(await makeHarness({ policy: SAFE, deny: [] }));
+    expect(unguardedOnly.findings.map((f) => f.id)).toContain('no-secret-guard');
+    expect(unguardedOnly.findings.map((f) => f.id)).not.toContain('exfiltration-path-risk');
+    expect(unguardedOnly.worst).toBe('medium');
+  });
+
+  it('does not fire exfiltration-path-risk when there is no policy at all (no-policy HIGH already covers it)', async () => {
+    const r = scanMcp(await makeHarness({ policy: null, deny: [] }));
+    expect(r.findings.map((f) => f.id)).not.toContain('exfiltration-path-risk');
+    expect(r.worst).toBe('high'); // from no-policy alone
+  });
+
   it('does NOT treat a deny rule for the .env.example template as guarding the real .env', async () => {
     // Read(./.env.example) denies only the harmless, commonly-committed
     // template file — it does nothing to stop a tool reading the real
@@ -264,6 +296,15 @@ describe('per-finding HIGH severity is pinned (mutation guard — GH #4)', () =>
     }));
     expect(bad.findings.find((f) => f.id === 'no-default-deny')?.severity).toBe('high');
     expect(bad.findings.find((f) => f.id === 'wildcard-tool-perm')?.severity).toBe('high');
+  });
+
+  it('exfiltration-path-risk is the SOLE non-info escalation and is pinned HIGH (kills HIGH→MEDIUM mutant)', async () => {
+    const dir = await makeHarness({ policy: { ...SAFE, allowNetwork: true }, deny: [] });
+    const r = scanMcp(dir);
+    const ids = r.findings.map((f) => f.id).sort();
+    expect(ids).toEqual(['allow-network', 'exfiltration-path-risk', 'no-secret-guard'].sort());
+    expect(r.findings.find((f) => f.id === 'exfiltration-path-risk')?.severity).toBe('high');
+    expect(r.worst).toBe('high');
   });
 });
 
