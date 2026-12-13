@@ -141,6 +141,26 @@ export function scanMcp(dir: string): ScanReport {
     add({ id: 'no-secret-guard', severity: 'medium', title: 'Secrets not denied', detail: 'permissions.deny should block Read(./.env*) so tools cannot read credentials.' });
   }
 
+  // "Lethal trifecta" shape (Willison 2025; ThoughtWorks Technology Radar's
+  // "Toxic Flow Analysis for AI" moved to Trial, Nov 2026 edition): private-
+  // data access plus an external-communication channel together make
+  // exfiltration a realistic path, not just two independent theoreticals.
+  // allow-network and no-secret-guard are each scored medium above in
+  // isolation; this scanner had no way to say the pair is materially worse
+  // than either alone. Deliberately conservative — it checks only the two
+  // legs scanMcp can see statically (data access, exfiltration channel).
+  // The model's third leg ("exposure to untrusted content") is not
+  // independently re-verified: any MCP-enabled harness is already
+  // structurally exposed to untrusted tool output, so it is not gated here.
+  if (policy?.allowNetwork === true && !guardsEnv) {
+    add({
+      id: 'exfiltration-path-risk',
+      severity: 'high',
+      title: 'Network access + unguarded secrets: an exfiltration path exists',
+      detail: 'allowNetwork=true and no .env-read guard together let a compromised or malicious tool call read a secret and send it out over the network. Each flag alone is scored medium; the combination is the "lethal trifecta" shape and is scored HIGH.',
+    });
+  }
+
   // --- dependency pinning --------------------------------------------------
   const deps = pkg?.dependencies ?? {};
   const unpinned = Object.entries(deps).filter(([, v]) => /^[\^~]/.test(v) || v === 'latest' || v.includes('*'));
