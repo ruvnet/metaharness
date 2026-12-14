@@ -29,6 +29,53 @@ describe('@metaharness/host-claude-code', () => {
       });
     });
 
+    it('keeps ALL hooks for the same event when they have different matchers', () => {
+      const s = settingsFor({
+        name: 'h',
+        hooks: [
+          { event: 'PreToolUse', matcher: 'Bash(*)', handler: 'pre-bash' },
+          { event: 'PreToolUse', matcher: 'Read(*)', handler: 'pre-read' },
+        ],
+      });
+      // Both matcher-groups for PreToolUse must survive — Object.fromEntries
+      // keyed only by event previously let the 2nd entry silently clobber
+      // the 1st (last-pair-wins), discarding the Bash(*) hook entirely.
+      expect(s.hooks?.PreToolUse).toHaveLength(2);
+      const matchers = s.hooks?.PreToolUse?.map(g => g.matcher).sort();
+      expect(matchers).toEqual(['Bash(*)', 'Read(*)']);
+      expect(s.hooks?.PreToolUse?.find(g => g.matcher === 'Bash(*)')?.hooks[0]).toMatchObject({
+        command: expect.stringContaining('pre-bash'),
+      });
+      expect(s.hooks?.PreToolUse?.find(g => g.matcher === 'Read(*)')?.hooks[0]).toMatchObject({
+        command: expect.stringContaining('pre-read'),
+      });
+    });
+
+    it('keeps ALL hooks for the same event even when they also share the same matcher', () => {
+      const s = settingsFor({
+        name: 'h',
+        hooks: [
+          { event: 'Stop', matcher: '*', handler: 'first-stop' },
+          { event: 'Stop', matcher: '*', handler: 'second-stop' },
+        ],
+      });
+      expect(s.hooks?.Stop).toHaveLength(2);
+      expect(s.hooks?.Stop?.[0]?.hooks[0]).toMatchObject({ command: expect.stringContaining('first-stop') });
+      expect(s.hooks?.Stop?.[1]?.hooks[0]).toMatchObject({ command: expect.stringContaining('second-stop') });
+    });
+
+    it('keeps hooks on different events independent (no cross-event interference from the fix)', () => {
+      const s = settingsFor({
+        name: 'h',
+        hooks: [
+          { event: 'PreToolUse', matcher: '*', handler: 'a' },
+          { event: 'Stop', matcher: '*', handler: 'b' },
+        ],
+      });
+      expect(s.hooks?.PreToolUse).toHaveLength(1);
+      expect(s.hooks?.Stop).toHaveLength(1);
+    });
+
     it('passes permissions through', () => {
       const s = settingsFor({
         name: 'h',
