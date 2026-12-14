@@ -104,10 +104,30 @@ export function agentFileName(name: string): string {
  * passed through.
  */
 export function settingsFor(spec: HarnessSpec): ClaudeCodeSettings {
+  // Group by event, pushing one matcher-group per declared hook. A prior
+  // `Object.fromEntries(spec.hooks.map(h => [h.event, [...]]))` keyed only
+  // by `event`, so the 2nd+ hook declared for the SAME event (any matcher,
+  // including an identical one) silently clobbered the 1st via
+  // Object.fromEntries' last-pair-wins semantics — only the last-declared
+  // hook per event ever reached settings.json. Claude Code's own schema
+  // already supports multiple {matcher, hooks} groups per event (see the
+  // file-header note) and runs every matching group in parallel on an
+  // event (re-verified live, code.claude.com/docs/en/hooks, 2026-12-14),
+  // so grouping instead of overwriting is sufficient — this does not need
+  // to merge same-matcher groups into one `hooks[]`.
+  // Known accepted edge case (disclosed, not guarded against): a
+  // HarnessSpec with a LITERAL duplicate hook (same event+matcher+handler
+  // declared twice) now runs that command twice, where the old (buggy)
+  // code happened to collapse it to once as an accidental side effect of
+  // its last-pair-wins bug — correct for a deliberate duplicate, not a
+  // regression worth guarding against here.
+  let hooks: Record<string, Array<{ matcher?: string; hooks: ClaudeHookHandler[] }>> | undefined;
+  for (const h of spec.hooks ?? []) {
+    hooks ??= {};
+    (hooks[h.event] ??= []).push({ matcher: h.matcher ?? '*', hooks: [hookHandlerFor(h.handler)] });
+  }
   return {
-    hooks: spec.hooks?.length ? Object.fromEntries(
-      spec.hooks.map(h => [h.event, [{ matcher: h.matcher ?? '*', hooks: [hookHandlerFor(h.handler)] }]])
-    ) : undefined,
+    hooks,
     permissions: spec.permissions,
     statusLine: spec.statusLine ? { type: 'command', command: spec.statusLine } : undefined,
   };
