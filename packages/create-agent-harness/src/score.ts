@@ -23,6 +23,7 @@ import { existsSync, statSync, writeFileSync, readFileSync, readdirSync } from '
 import { resolve, join } from 'node:path';
 import { redactSecretsDeep } from './redact.js';
 import { scanMcp } from './mcp-scan.js';
+import { isSymlink, isRegularFile } from './analyze-repo.js';
 
 export type SubcommandResult = { code: number; lines: string[] };
 
@@ -530,8 +531,23 @@ export async function scoreCmd(args: string[]): Promise<SubcommandResult> {
   const badgeOutput = { schema: HARNESS_SCORE_SCHEMA, grade: sc.grade, exitCode: sc.exitCode, ...sc.badges };
 
   if (outPath) {
+    const resolvedOut = resolve(outPath);
+    // The analyzed repo may be untrusted (e.g. a fresh clone or checked-out PR
+    // branch): never write through a symlink or onto anything that is not a
+    // plain file. Same guard as analyze-repo.ts's --out path.
+    if ((existsSync(resolvedOut) || isSymlink(resolvedOut)) && !isRegularFile(resolvedOut, true)) {
+      const err = { schema: 1 as const, error: 'out-path-unsafe', exitCode: 2 };
+      return {
+        code: 2,
+        lines: [
+          bundle || json
+            ? JSON.stringify(err, null, 2)
+            : `harness score: refusing to write ${resolvedOut}: it exists and is not a regular file (symlink or special file).`,
+        ],
+      };
+    }
     try {
-      writeFileSync(resolve(outPath), JSON.stringify(badgeOutput, null, 2) + '\n', 'utf-8');
+      writeFileSync(resolvedOut, JSON.stringify(badgeOutput, null, 2) + '\n', 'utf-8');
     } catch (e) {
       const err = { schema: 1 as const, error: 'out-write-failed', detail: String(e), exitCode: 2 };
       return { code: 2, lines: [bundle || json ? JSON.stringify(err, null, 2) : `harness score: failed to write --out: ${String(e)}`] };
