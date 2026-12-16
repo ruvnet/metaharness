@@ -377,3 +377,9 @@ If you are reading this with intent to start implementation, the gating ADR is *
 - [ADR 324: Experimental pairwise energy constraint module](./ADR-324-energy-constraint-module.md)
 
 - [ADR-325: Continual Self Improvement Memory for the MetaHarness optimizer](./ADR-325-continual-self-improvement-memory.md)
+
+- [ADR-326: Effort-aware escalation ladder: route to a (model, effort) rung, not a model](./ADR-326-effort-aware-escalation-ladder.md)
+
+- [ADR-327: Role-staged development: a different ladder per role and component, with a repair stage seeded from the failed work](./ADR-327-role-staged-development-escalation.md)
+
+- [ADR-328: Learn the ladder during the task: escalation outcomes in Darwin SIM](./ADR-328-escalation-memory-in-sim.md)

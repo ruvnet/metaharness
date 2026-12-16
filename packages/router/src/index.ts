@@ -194,5 +194,9 @@ export * from './calibration.js';
 // Training pipeline (ADR-043) — kernel ridge regression router.
 export * from './train.js';
 
+// Escalation ladder, role-staged development and SIM-backed escalation memory
+// (ADR-326/327/328).
+export * from './escalation.js';
+
 // Native FastGRNN backend (ADR-043 routing stage) — optional, lazily loaded.
 export * from './native.js';
