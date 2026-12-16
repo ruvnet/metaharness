@@ -290,7 +290,14 @@ export function planLadder(ladder: Rung[], recall: Recall = { exact: [], similar
     return { order: retry, skipped: [], start: 'retry-known-failures', priors: recall.similar };
   }
   if (firstWin < 0 && policy.similarStart) {
-    const similarWins = new Set(recall.similar.filter((o) => o.success).map((o) => o.rungId));
+    // `similar` is ranked most-relevant first. Follow the most relevant problem that has a
+    // success on a rung still in the plan, and start at the cheapest of ITS successes, so a
+    // weaker match elsewhere in the list cannot pull the start to an unrelated rung.
+    const inOrder = new Set(order.map((r) => r.id));
+    const top = recall.similar.find((o) => o.success && inOrder.has(o.rungId));
+    const similarWins = new Set(recall.similar
+      .filter((o) => o.success && top && o.problemKey === top.problemKey)
+      .map((o) => o.rungId));
     const j = order.findIndex((r) => similarWins.has(r.id));
     if (j > 0) {
       order.unshift(...order.splice(j, 1)); // reorder only: nothing is skipped on similarity

@@ -147,6 +147,18 @@ describe('planLadder (ADR-328)', () => {
     expect(moved.start).toBe('similar-success');
   });
 
+  it('similarStart follows the MOST relevant problem, then its cheapest success', () => {
+    // Ranked: go-problem first (local and haiku both passed there), then a rust problem (opus).
+    const similar = [
+      out('claude-code:haiku@low', true, 'crud:go'), out('hermes:qwen-local', true, 'crud:go'),
+      out('claude-code:opus@low', true, 'crud:rust'),
+    ];
+    const p = planLadder(ladder, { exact: [], similar }, { similarStart: true });
+    expect(p.order[0].id).toBe('hermes:qwen-local');
+    const rustFirst = planLadder(ladder, { exact: [], similar: [similar[2], ...similar.slice(0, 2)] }, { similarStart: true });
+    expect(rustFirst.order[0].id).toBe('claude-code:opus@low');
+  });
+
   it('falls back to retrying known failures when everything would be skipped', () => {
     const p = planLadder(ladder, { exact: ladder.map((r) => out(r.id, false)), similar: [] });
     expect(p.start).toBe('retry-known-failures');
