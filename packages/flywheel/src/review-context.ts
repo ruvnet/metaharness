@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 import { canon } from './receipts.js';
 
@@ -54,6 +54,13 @@ export interface IndependentReviewPacket extends IndependentReviewInput {
   authority: typeof REVIEW_CONTEXT_AUTHORITY;
   packetDigest: string;
   evidence: ReviewEvidenceRef[];
+  /**
+   * Optional HMAC-SHA256 of `packetDigest`, keyed with a secret held by the packet-constructing
+   * runner (ADR-317 §Trust boundary: packetDigest alone "does not authenticate the producer").
+   * Absent on unsigned packets; verification without a `signingKey` ignores it, matching prior
+   * behavior byte-for-byte.
+   */
+  packetMac?: string;
 }
 
 export interface ReviewPacketExpectation {
@@ -86,7 +93,8 @@ const INPUT_KEYS = new Set([
 ]);
 
 const EVIDENCE_KEYS = new Set(['id', 'kind', 'digest', 'sourceDigest', 'bytes']);
-const PACKET_KEYS = new Set([...INPUT_KEYS, 'contextPolicy', 'authority', 'packetDigest']);
+const PACKET_KEYS = new Set([...INPUT_KEYS, 'contextPolicy', 'authority', 'packetDigest', 'packetMac']);
+const MAC_RE = /^hmac-sha256:[a-f0-9]{64}$/;
 const ALLOWED_KINDS = new Set<string>(REVIEW_EVIDENCE_KINDS);
 const ALLOWED_ROLES = new Set<ReviewRole>([
   'research',
@@ -262,6 +270,30 @@ function digestPacket(packet: Omit<IndependentReviewPacket, 'packetDigest'>): st
   return `sha256:${createHash('sha256').update(canon(packet)).digest('hex')}`;
 }
 
+/** A signing/verification secret: a non-empty string or byte buffer. */
+export type ReviewPacketKey = string | Buffer | Uint8Array;
+
+function normalizeKey(key: ReviewPacketKey, label: string): Buffer {
+  if (typeof key === 'string') {
+    if (key.length === 0) fail(`${label} must not be empty`);
+    return Buffer.from(key, 'utf8');
+  }
+  const buf = Buffer.isBuffer(key) ? key : Buffer.from(key);
+  if (buf.length === 0) fail(`${label} must not be empty`);
+  return buf;
+}
+
+function macDigest(packetDigest: string, key: ReviewPacketKey): string {
+  const mac = createHmac('sha256', normalizeKey(key, 'signingKey')).update(packetDigest).digest('hex');
+  return `hmac-sha256:${mac}`;
+}
+
+function timingSafeMacEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+}
+
 /**
  * Build a deterministic evidence-only packet for an independent reviewer.
  *
@@ -275,11 +307,36 @@ export function prepareIndependentReviewPacket(raw: unknown): IndependentReviewP
   return { ...unsigned, packetDigest: digestPacket(unsigned) };
 }
 
-/** Verify structural integrity, freshness, and expected review bindings. */
+/**
+ * Add a `packetMac` to an already-prepared packet: HMAC-SHA256 of `packetDigest`, keyed with a
+ * secret held by the runner that constructs packets (ADR-317 §Trust boundary).
+ *
+ * This authenticates the producer to a verifier that shares `signingKey`; it does not change
+ * `packetDigest` or any other field, so a packet signed this way is byte-identical to an
+ * unsigned one except for the added field, and remains verifiable without a key by any caller
+ * that does not pass one to `verifyIndependentReviewPacket`.
+ */
+export function signIndependentReviewPacket(
+  packet: IndependentReviewPacket,
+  signingKey: ReviewPacketKey,
+): IndependentReviewPacket {
+  if (typeof packet.packetDigest !== 'string') fail('packet.packetDigest missing');
+  return { ...packet, packetMac: macDigest(packet.packetDigest, signingKey) };
+}
+
+/**
+ * Verify structural integrity, freshness, and expected review bindings.
+ *
+ * When `signingKey` is supplied, the packet must also carry a `packetMac` produced with the
+ * same key over `packetDigest`; a packet with no mac, or a mismatching one, is rejected. This
+ * is opt-in: a caller that omits `signingKey` gets exactly the unkeyed verification this
+ * function has always performed, so existing unsigned packets and callers are unaffected.
+ */
 export function verifyIndependentReviewPacket(
   packet: unknown,
   expected: ReviewPacketExpectation,
   now: string | Date = new Date(),
+  opts: { signingKey?: ReviewPacketKey } = {},
 ): ReviewPacketVerdict {
   try {
     const raw = snapshotRecord(packet, PACKET_KEYS, 'packet');
@@ -291,8 +348,18 @@ export function verifyIndependentReviewPacket(
     for (const key of INPUT_KEYS) input[key] = raw[key];
     const normalized = normalizeInput(input);
     const unsigned = unsignedPacket(normalized);
-    if (requireDigest(raw.packetDigest, 'packetDigest') !== digestPacket(unsigned)) {
+    const packetDigest = requireDigest(raw.packetDigest, 'packetDigest');
+    if (packetDigest !== digestPacket(unsigned)) {
       return { ok: false, reason: 'packet digest mismatch' };
+    }
+
+    if (opts.signingKey !== undefined) {
+      if (typeof raw.packetMac !== 'string' || !MAC_RE.test(raw.packetMac)) {
+        return { ok: false, reason: 'packet mac missing or malformed' };
+      }
+      if (!timingSafeMacEquals(raw.packetMac, macDigest(packetDigest, opts.signingKey))) {
+        return { ok: false, reason: 'packet mac mismatch' };
+      }
     }
 
     const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
