@@ -37,7 +37,9 @@ The packet does not authorize promotion, execution, deployment, credential acces
 
 The packet proves only what was admitted into the packet. It does not prove that a host process withheld other state from the reviewer. A production review runner must create a fresh reviewer context, materialize only evidence references present in a verified packet, deny shared memory and peer message surfaces, and keep protected evaluator state outside model context.
 
-`packetDigest` is an unkeyed SHA-256 over the canonical packet. It detects mutation between prepare and verify; it does not authenticate who prepared the packet. Anyone can mint a packet that verifies, so authenticity comes only from the caller-supplied expectation (tenant, candidate, task, policy, evaluator, role) and from the runner that owns packet construction. Identifier fields are bounded tokens (`[A-Za-z0-9._:/]`, 128 chars), which limits but does not eliminate a low-bandwidth covert channel through `reviewId`, `runId`, and evidence `id`.
+`packetDigest` is an unkeyed SHA-256 over the canonical packet. It detects mutation between prepare and verify; it does not by itself authenticate who prepared the packet. Anyone who can mint a syntactically valid packet can make it verify, so authenticity previously came only from the caller-supplied expectation (tenant, candidate, task, policy, evaluator, role) and from the runner that owns packet construction. Identifier fields are bounded tokens (`[A-Za-z0-9._:/]`, 128 chars), which limits but does not eliminate a low-bandwidth covert channel through `reviewId`, `runId`, and evidence `id`.
+
+**Producer authentication (added 2026-12-16, Dream Cycle).** `signIndependentReviewPacket(packet, signingKey)` adds an optional `packetMac`: an HMAC-SHA256 of `packetDigest`, keyed with a secret the runner holds. `verifyIndependentReviewPacket` takes an optional `opts.signingKey`; when supplied, a packet with no `packetMac`, a malformed one, or one that does not match is rejected. This is opt-in and additive — `packetDigest`'s computation, format, and the fields it covers are unchanged, and a caller that never passes `signingKey` sees exactly the prior unkeyed-verification behavior. It narrows, but does not close, the authenticity gap: a shared HMAC key authenticates "holder of the key," not a specific producer identity, so a runner using it must still scope one key per trust boundary it wants to distinguish (e.g. per tenant or per evaluator pool), and key distribution/rotation remain the runner's responsibility — no key management is added by this change.
 
 Input is snapshotted before validation: only plain objects and dense plain arrays are accepted, every field is read once from an own enumerable data property, and symbol keys, accessors, subclasses, holes, and extra array fields fail closed. Evidence is ordered by code unit rather than `localeCompare`, so the digest does not vary with the host ICU locale.
 
@@ -78,7 +80,7 @@ Rejected for independent review. Prior verdicts may be used by a later aggregati
 
 1. Unknown fields fail closed.
 2. Packet evidence is reference based, not free form peer prose.
-3. Packet digest covers every admitted field.
+3. Packet digest covers every admitted field — with one carve-out: the optional `packetMac` field is deliberately excluded from `packetDigest`'s own coverage (sign-the-hash-not-the-signature), since including it would be circular. `packetDigest` is still recomputed and checked before `packetMac` is ever examined, so `packetMac` cannot be used to paper over a content change.
 4. Evidence identifiers are unique.
 5. Evidence kinds are allowlisted.
 6. Total declared evidence bytes are bounded.

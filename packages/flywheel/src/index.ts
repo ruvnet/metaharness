@@ -23,6 +23,7 @@ export {
   REVIEW_CONTEXT_POLICY,
   REVIEW_EVIDENCE_KINDS,
   prepareIndependentReviewPacket,
+  signIndependentReviewPacket,
   verifyIndependentReviewPacket,
 } from './review-context.js';
 export type {
@@ -31,6 +32,7 @@ export type {
   ReviewEvidenceKind,
   ReviewEvidenceRef,
   ReviewPacketExpectation,
+  ReviewPacketKey,
   ReviewPacketVerdict,
   ReviewRole,
 } from './review-context.js';
