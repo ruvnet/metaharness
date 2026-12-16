@@ -186,6 +186,65 @@ describe('escalate with memory: learning during the task (ADR-328)', () => {
   });
 });
 
+describe('feedback: each attempt learns why earlier ones failed (ADR-327)', () => {
+  /** Fails with a fixed diagnosis per rung; records each attempt's context. */
+  function failWith(diag: (id: string) => string, winner?: string) {
+    const ctxs: { rung: string; feedback: string[]; sources: string[]; best?: string; bestResult?: string }[] = [];
+    const fn = async (r: Rung, ctx: any): Promise<AttemptResult<string>> => {
+      ctxs.push({ rung: r.id, feedback: ctx.feedback.map((n: any) => n.diagnosis), sources: ctx.feedback.map((n: any) => n.source),
+        best: ctx.bestFailed?.rung.id, bestResult: ctx.bestFailed?.result });
+      const ok = r.id === winner;
+      return { success: ok, score: ok ? 1 : 0.5 + ctxs.length / 100, diagnosis: ok ? 'passed' : diag(r.id), result: `work-of-${r.id}` };
+    };
+    return { fn, ctxs };
+  }
+
+  it('hands this climb\'s failures, newest first, and the best failed work to the next attempt', async () => {
+    const { fn, ctxs } = failWith((id) => `missed R25 on ${id}`, 'claude-code:haiku@medium');
+    await escalate({ problemKey: 'p', ladder, attempt: fn });
+    expect(ctxs[0].feedback).toEqual([]);
+    expect(ctxs[0].best).toBeUndefined();
+    expect(ctxs[2].feedback).toEqual(['missed R25 on claude-code:haiku@low', 'missed R25 on hermes:qwen-local']);
+    expect(ctxs[2].best).toBe('claude-code:haiku@low');
+    expect(ctxs[2].bestResult).toBe('work-of-claude-code:haiku@low');
+  });
+
+  it('one note per distinct diagnosis, capped by feedbackLimit', async () => {
+    const { fn, ctxs } = failWith(() => 'the same R25 clause');
+    await escalate({ problemKey: 'p', ladder, attempt: fn, feedbackLimit: 2 });
+    expect(ctxs[4].feedback).toEqual(['the same R25 clause']);
+    const many = failWith((id) => id);
+    await escalate({ problemKey: 'p', ladder, attempt: many.fn, feedbackLimit: 2 });
+    expect(many.ctxs[4].feedback).toHaveLength(2);
+    const none = failWith((id) => id);
+    await escalate({ problemKey: 'p', ladder, attempt: none.fn, feedbackLimit: 0 });
+    expect(none.ctxs[4].feedback).toEqual([]);
+  });
+
+  it('a later climb starts with the failures remembered from earlier ones', async () => {
+    const mem = new InMemoryExperience();
+    await escalate({ problemKey: 'p', ladder: ladder.slice(0, 2), attempt: failWith((id) => `old miss ${id}`).fn, memory: mem, now: at(1) });
+    const second = failWith(() => 'new miss', 'claude-code:opus@low');
+    await escalate({ problemKey: 'p', ladder, attempt: second.fn, memory: mem, now: at(2) });
+    // the two known failures are skipped, so the first attempt is haiku@medium -- and it is told why they failed
+    expect(second.ctxs[0].rung).toBe('claude-code:haiku@medium');
+    expect(second.ctxs[0].feedback.sort()).toEqual(['old miss claude-code:haiku@low', 'old miss hermes:qwen-local']);
+    expect(second.ctxs[0].sources).toEqual(['memory', 'memory']);
+    expect(second.ctxs[1].feedback[0]).toBe('new miss');
+    expect(second.ctxs[1].sources[0]).toBe('this-climb');
+  });
+
+  it('develop passes feedbackLimit through per stage', async () => {
+    const seen: number[] = [];
+    await develop<string>({
+      stages: [{ name: 's', problemKey: 'p', ladder: ladder.slice(0, 3), feedbackLimit: 1 }],
+      feedbackLimit: 5,
+      attempt: async (_r, ctx) => { seen.push(ctx.feedback.length); return { success: false, diagnosis: `d${ctx.attemptIndex}` }; },
+    });
+    expect(seen).toEqual([0, 1, 1]);
+  });
+});
+
 describe('develop (ADR-327)', () => {
   const go = effortLadder([MODELS[0], MODELS[1]]);
   const rust = effortLadder([MODELS[1], MODELS[2]]);

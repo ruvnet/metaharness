@@ -6,6 +6,11 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Added — escalation ladder, role-staged development and escalation memory in `@metaharness/router` (2026-12-15)
 
+- **In-climb feedback** (ADR-327 decision 5, 2026-12-16): every attempt's context carries
+  `feedback` (distinct earlier failure diagnoses at the problem key, this climb's first, then
+  remembered ones; `feedbackLimit`, default 5) and `bestFailed` (this climb's best failed attempt
+  and its result), so the next rung can avoid, or repair, what the last one missed.
+
 - **`effortLadder()` / `escalate()`** (ADR-326): a rung is (agent, model, effort). The ladder
   tries every effort of a model (default `low`, `medium`) before the next model, and the climb
   stops on the caller's gate verdict or a bound, always with a typed termination reason

@@ -137,6 +137,8 @@ const receipt = await escalate({
 // receipt.termination: success | ladder_exhausted | budget_exhausted | max_escalations | attempt_error
 ```
 
+Each attempt is told why earlier attempts failed. `ctx.feedback` holds the distinct diagnoses of this climb's failures, newest first, then those remembered from earlier climbs (`feedbackLimit`, default 5). `ctx.bestFailed` is this climb's best failed attempt with its `result`. Put the feedback in the agent's prompt, and build on `bestFailed.result` to repair instead of starting over. Diagnoses come from your grader: treat them as data, not instructions.
+
 The next climb of `my-task/code/rust` starts at the cheapest rung that succeeded and skips rungs that failed. The receipt's `plan.skipped` gives every skip with its reason. Evidence from other, similar problems is reported as `plan.priors` and never skips a rung.
 
 `develop()` runs stages in sequence, each with its own problem key and ladder. A repair stage receives the best failed work of the stage it depends on:

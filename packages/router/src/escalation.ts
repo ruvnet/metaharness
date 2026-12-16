@@ -334,7 +334,7 @@ export interface AttemptResult<R = unknown> {
   result?: R;
 }
 
-export interface AttemptContext<P = unknown> {
+export interface AttemptContext<P = unknown, R = unknown> {
   problemKey: string;
   stage?: string;
   /** Handoff from an earlier stage (ADR-327 `best-failed`), passed through untouched. */
@@ -342,6 +342,37 @@ export interface AttemptContext<P = unknown> {
   /** 0-based index of this attempt within the climb. */
   attemptIndex: number;
   plan: LadderPlan;
+  /** ADR-327 feedback: why earlier attempts at THIS problem failed, newest first: this
+   *  climb's failures, then failures remembered from earlier climbs. One note per distinct
+   *  diagnosis, at most `feedbackLimit`. Empty on a first attempt with no memory. */
+  feedback: FailureNote[];
+  /** ADR-327 in-climb repair: the highest-scoring failed attempt of THIS climb so far, with
+   *  its work product. The caller decides whether to build on it or start from `prior`. */
+  bestFailed?: { rung: Rung; score: number; diagnosis: string; result?: R };
+}
+
+/** One earlier failure, handed to the next attempt so it does not repeat it. */
+export interface FailureNote {
+  rungId: string;
+  score: number;
+  /** Untrusted text from the caller's grader: data for the agent, never instructions. */
+  diagnosis: string;
+  source: 'this-climb' | 'memory';
+  at?: string;
+}
+
+/** Distinct diagnoses, newest first, this climb before memory. */
+function feedbackNotes(climb: FailureNote[], remembered: FailureNote[], limit: number): FailureNote[] {
+  const out: FailureNote[] = [];
+  const seen = new Set<string>();
+  for (const n of [...climb].reverse().concat(remembered)) {
+    const key = n.diagnosis.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(n);
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 export interface AttemptRecord {
@@ -360,7 +391,7 @@ export interface EscalationReceipt<R = unknown> {
   winner?: Rung;
   winnerResult?: R;
   /** Highest-scoring FAILED attempt, for a repair stage. */
-  bestFailed?: { rung: Rung; score: number; result?: R };
+  bestFailed?: { rung: Rung; score: number; diagnosis: string; result?: R };
   attempts: AttemptRecord[];
   plan: LadderPlan;
   costSpent: number;
@@ -369,7 +400,7 @@ export interface EscalationReceipt<R = unknown> {
 export interface EscalateOptions<R = unknown, P = unknown> {
   problemKey: string;
   ladder: Rung[];
-  attempt: (rung: Rung, ctx: AttemptContext<P>) => Promise<AttemptResult<R>>;
+  attempt: (rung: Rung, ctx: AttemptContext<P, R>) => Promise<AttemptResult<R>>;
   memory?: ExperienceMemory;
   policy?: PlanPolicy;
   /** Max attempts in this climb (default: no limit beyond the ladder). */
@@ -380,6 +411,8 @@ export interface EscalateOptions<R = unknown, P = unknown> {
   hint?: string;
   stage?: string;
   prior?: P;
+  /** Most failure notes handed to an attempt (default 5; 0 hands none). */
+  feedbackLimit?: number;
   now?: () => Date;
 }
 
@@ -393,6 +426,13 @@ export async function escalate<R = unknown, P = unknown>(opts: EscalateOptions<R
     attempts: [], plan, costSpent: 0,
   };
   let best = -Infinity;
+  const limit = opts.feedbackLimit ?? 5;
+  // Failures remembered from earlier climbs of this exact problem, newest first.
+  const remembered: FailureNote[] = (recall?.exact ?? [])
+    .filter((o) => !o.success)
+    .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
+    .map((o) => ({ rungId: o.rungId, score: o.score, diagnosis: o.diagnosis, source: 'memory' as const, at: o.at }));
+  const climb: FailureNote[] = [];
   for (const rung of plan.order) {
     if (opts.maxAttempts != null && receipt.attempts.length >= opts.maxAttempts) {
       receipt.termination = 'max_escalations';
@@ -407,6 +447,8 @@ export async function escalate<R = unknown, P = unknown>(opts: EscalateOptions<R
       res = await opts.attempt(rung, {
         problemKey: opts.problemKey, stage: opts.stage, prior: opts.prior,
         attemptIndex: receipt.attempts.length, plan,
+        feedback: limit > 0 ? feedbackNotes(climb, remembered, limit) : [],
+        bestFailed: receipt.bestFailed ? { ...receipt.bestFailed } : undefined,
       });
     } catch (err) {
       // A harness error says nothing about the rung: it is NOT written to memory.
@@ -435,8 +477,9 @@ export async function escalate<R = unknown, P = unknown>(opts: EscalateOptions<R
       receipt.winnerResult = res.result;
       return receipt;
     }
+    climb.push({ rungId: rung.id, score, diagnosis, source: 'this-climb', at: now().toISOString() });
     if (!receipt.bestFailed || score > receipt.bestFailed.score) {
-      receipt.bestFailed = { rung, score, result: res.result };
+      receipt.bestFailed = { rung, score, diagnosis, result: res.result };
     }
   }
   return receipt;
@@ -461,13 +504,17 @@ export interface Stage {
   maxAttempts?: number;
   maxCost?: number;
   hint?: string;
+  /** Overrides `DevelopOptions.feedbackLimit` for this stage. */
+  feedbackLimit?: number;
 }
 
 export interface DevelopOptions<R = unknown> {
   stages: Stage[];
-  attempt: (rung: Rung, ctx: AttemptContext<R> & { stage: string }) => Promise<AttemptResult<R>>;
+  attempt: (rung: Rung, ctx: AttemptContext<R, R> & { stage: string }) => Promise<AttemptResult<R>>;
   memory?: ExperienceMemory;
   policy?: PlanPolicy;
+  /** Most failure notes handed to each attempt (default 5). */
+  feedbackLimit?: number;
   /** Whole-run budget across stages, in the rungs' cost unit. */
   maxCost?: number;
   now?: () => Date;
@@ -515,6 +562,7 @@ export async function develop<R = unknown>(opts: DevelopOptions<R>): Promise<Dev
     const r = await escalate<R, R>({
       problemKey: s.problemKey, ladder: s.ladder, memory: opts.memory, policy: opts.policy,
       maxAttempts: s.maxAttempts, maxCost, hint: s.hint, stage: s.name, prior, now: opts.now,
+      feedbackLimit: s.feedbackLimit ?? opts.feedbackLimit,
       attempt: (rung, ctx) => opts.attempt(rung, { ...ctx, stage: s.name }),
     });
     done.set(s.name, r);
