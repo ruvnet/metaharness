@@ -93,8 +93,18 @@ export class RuvllmMutator implements CodeGenerator {
     } catch (e) {
       return { code: input.parentCode, summary: `ruvllm:${this.baseUrl} unreachable (${(e as Error).message}) — no-op` };
     }
+    if (!res.ok) {
+      // Non-2xx (server error, …) → safe no-op, same contract as a network failure.
+      return { code: input.parentCode, summary: `ruvllm:${this.baseUrl} unreachable (HTTP ${res.status}) — no-op` };
+    }
 
-    const j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    let j: { choices?: Array<{ message?: { content?: string } }> };
+    try {
+      j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    } catch (e) {
+      // Non-JSON body (truncated stream, plain-text error, …) → safe no-op, never throw.
+      return { code: input.parentCode, summary: `ruvllm:${this.baseUrl} malformed response (${(e as Error).message}) — no-op` };
+    }
     const content = j.choices?.[0]?.message?.content;
     if (!content) return { code: input.parentCode, summary: `ruvllm:${this.model} no content — no-op` };
     return { code: unfence(content), summary: `ruvllm:${this.model} regenerated ${input.surface}` };
