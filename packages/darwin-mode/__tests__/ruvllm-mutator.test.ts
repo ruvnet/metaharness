@@ -73,4 +73,18 @@ describe('RuvllmMutator (ADR-259)', () => {
     expect(out.code).toBe(input.parentCode);
     expect(out.summary).toContain('no content');
   });
+
+  it('never throws on a non-2xx response with a non-JSON (HTML error page) body — safe no-op', async () => {
+    const url = await serve(() => ({ status: 502, raw: '<html><body>502 Bad Gateway</body></html>' }));
+    const out = await new RuvllmMutator({ baseUrl: url }).generateMutation(input);
+    expect(out.code).toBe(input.parentCode);
+    expect(out.summary).toContain('HTTP 502');
+  });
+
+  it('never throws when a 2xx response body is not valid JSON — safe no-op', async () => {
+    const url = await serve(() => ({ status: 200, raw: 'not json at all' }));
+    const out = await new RuvllmMutator({ baseUrl: url }).generateMutation(input);
+    expect(out.code).toBe(input.parentCode);
+    expect(out.summary).toContain('malformed response');
+  });
 });

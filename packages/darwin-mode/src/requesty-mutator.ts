@@ -93,7 +93,17 @@ export class RequestyMutator implements CodeGenerator {
       // Network failure → safe no-op (return parent unchanged; the gate sees identity).
       return { code: input.parentCode, summary: `requesty:${this.model} unreachable (${(e as Error).message}) — no-op` };
     }
-    const j: any = await res.json();
+    if (!res.ok) {
+      // Non-2xx (rate limit, gateway error, …) → safe no-op, same contract as a network failure.
+      return { code: input.parentCode, summary: `requesty:${this.model} unreachable (HTTP ${res.status}) — no-op` };
+    }
+    let j: any;
+    try {
+      j = await res.json();
+    } catch (e) {
+      // Non-JSON body (HTML error page, truncated stream, …) → safe no-op, never throw.
+      return { code: input.parentCode, summary: `requesty:${this.model} malformed response (${(e as Error).message}) — no-op` };
+    }
     if (!j.choices?.[0]?.message?.content) {
       return { code: input.parentCode, summary: `requesty:${this.model} no content — no-op` };
     }
