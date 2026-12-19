@@ -103,6 +103,18 @@ describe('@metaharness/host-opencode (iter 128, ADR-036)', () => {
     expect(withoutAutonomous).not.toContain('ADR-246');
   });
 
+  it('installRunbook discloses ADR-246 hooks as an explicit no-op, never silently drops it', () => {
+    const withHooks = installRunbook({
+      ...baseSpec,
+      hooks: [{ event: 'PreToolUse', matcher: 'Bash', handler: 'scripts/guard.sh' }],
+    } as any);
+    expect(withHooks).toContain('ADR-246');
+    expect(withHooks).toContain('not projected');
+
+    const withoutHooks = installRunbook(baseSpec as any);
+    expect(withoutHooks).not.toContain('## Hooks');
+  });
+
   it('adapter.generateConfig emits both .opencode/opencode.json and install.md', () => {
     const out = adapter.generateConfig!(baseSpec as any);
     expect(Object.keys(out)).toContain('.opencode/opencode.json');

@@ -221,6 +221,13 @@ export function installScript(spec: HarnessSpec): string {
     lines.push('# this host (documented no-op -- kernel-js HarnessSpec.autonomous must');
     lines.push('# never be silently dropped).');
   }
+  if (spec.hooks?.length) {
+    lines.push('');
+    lines.push('# Hooks (ADR-246 §2.2): OpenClaw has no first-class lifecycle-hook');
+    lines.push('# surface. This harness spec declares hooks entries that are NOT projected');
+    lines.push('# on this host (documented no-op -- kernel-js HarnessSpec.hooks must');
+    lines.push('# never be silently dropped).');
+  }
   return lines.join('\n') + '\n';
 }
 

@@ -186,6 +186,18 @@ describe('@metaharness/host-hermes — Hermes-4 quirk handling', () => {
       const withoutAutonomous = cliConfigYaml({ name: 'h' } as any);
       expect(withoutAutonomous).not.toContain('ADR-246');
     });
+
+    it('discloses ADR-246 hooks as an explicit no-op, never silently drops it', () => {
+      const withHooks = cliConfigYaml({
+        name: 'h',
+        hooks: [{ event: 'PreToolUse', matcher: 'Bash', handler: 'scripts/guard.sh' }],
+      } as any);
+      expect(withHooks).toContain('ADR-246');
+      expect(withHooks).toMatch(/NOT projected/);
+
+      const withoutHooks = cliConfigYaml({ name: 'h' } as any);
+      expect(withoutHooks).not.toContain('# Hooks');
+    });
   });
 
   // CodeQL js/polynomial-redos regression (alert #1, fixed iter 138).
