@@ -331,6 +331,16 @@ describe('@metaharness/host-github-actions (ADR-033)', () => {
       expect(md).not.toContain('ADR-246');
     });
 
+    it('discloses ADR-246 hooks as an explicit no-op, never silently drops it', () => {
+      const withHooks = installRunbook({
+        ...base,
+        hooks: [{ event: 'PreToolUse', matcher: 'Bash', handler: 'scripts/guard.sh' }],
+      } as HarnessSpec);
+      expect(withHooks).toContain('## Hooks (ADR-246 §2.2)');
+      expect(withHooks).toContain('not projected');
+      expect(md).not.toContain('## Hooks');
+    });
+
     it('discloses a non-cron heartbeat cadence as not projected instead of emitting an invalid trigger', () => {
       const withAutonomous = installRunbook({
         ...base,

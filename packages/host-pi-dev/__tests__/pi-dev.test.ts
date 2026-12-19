@@ -54,6 +54,18 @@ describe('@metaharness/host-pi-dev', () => {
       const withoutAutonomous = agentsMarkdown(base);
       expect(withoutAutonomous).not.toContain('ADR-246');
     });
+
+    it('discloses ADR-246 hooks as an explicit no-op, never silently drops it', () => {
+      const withHooks = agentsMarkdown({
+        ...base,
+        hooks: [{ event: 'PreToolUse', matcher: 'Bash', handler: 'scripts/guard.sh' }],
+      });
+      expect(withHooks).toContain('ADR-246');
+      expect(withHooks).toContain('not projected');
+
+      const withoutHooks = agentsMarkdown(base);
+      expect(withoutHooks).not.toContain('## Hooks');
+    });
   });
 
   // ADR-044 — trust.json was missing entirely.

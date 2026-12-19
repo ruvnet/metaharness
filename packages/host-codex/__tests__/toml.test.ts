@@ -202,6 +202,18 @@ describe('@metaharness/host-codex — TOML generation', () => {
       const withoutAutonomous = agentsMarkdown({ name: 'demo' } as any);
       expect(withoutAutonomous).not.toContain('ADR-246');
     });
+
+    it('discloses ADR-246 hooks as an explicit no-op, never silently drops it', () => {
+      const withHooks = agentsMarkdown({
+        name: 'demo',
+        hooks: [{ event: 'PreToolUse', matcher: 'Bash', handler: 'scripts/guard.sh' }],
+      } as any);
+      expect(withHooks).toContain('ADR-246');
+      expect(withHooks).toContain('not projected');
+
+      const withoutHooks = agentsMarkdown({ name: 'demo' } as any);
+      expect(withoutHooks).not.toContain('## Hooks');
+    });
   });
 
   // #300 follow-up: quoted values must survive verbatim; control chars must not break TOML.

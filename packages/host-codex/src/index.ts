@@ -47,6 +47,17 @@ export function agentsMarkdown(spec: HarnessSpec): string {
       '',
     );
   }
+  if (spec.hooks && spec.hooks.length > 0) {
+    lines.push(
+      '## Hooks (ADR-246 §2.2)',
+      '',
+      'Codex has no first-class lifecycle-hook surface (see "Known quirks" ' +
+        'above). This harness spec declares `hooks` entries that are **not ' +
+        'projected** on this host (documented no-op — kernel-js ' +
+        '`HarnessSpec.hooks` must never be silently dropped).',
+      '',
+    );
+  }
   return lines.join('\n');
 }
 

@@ -194,6 +194,18 @@ describe('installScript', () => {
     const withoutAutonomous = installScript({ name: 'x' });
     expect(withoutAutonomous).not.toContain('ADR-246');
   });
+
+  it('discloses ADR-246 hooks as an explicit no-op, never silently drops it', () => {
+    const withHooks = installScript({
+      name: 'x',
+      hooks: [{ event: 'PreToolUse', matcher: 'Bash', handler: 'scripts/guard.sh' }],
+    } as any);
+    expect(withHooks).toContain('ADR-246');
+    expect(withHooks).toMatch(/NOT projected/);
+
+    const withoutHooks = installScript({ name: 'x' });
+    expect(withoutHooks).not.toContain('# Hooks');
+  });
 });
 
 describe('adapter', () => {

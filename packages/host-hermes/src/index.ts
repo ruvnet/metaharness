@@ -162,6 +162,15 @@ export function cliConfigYaml(spec: HarnessSpec): string {
       '# never be silently dropped).',
     );
   }
+  if (spec.hooks?.length) {
+    lines.push(
+      '',
+      '# Hooks (ADR-246 §2.2): Hermes has no first-class lifecycle-hook',
+      '# surface. This harness spec declares hooks entries that are NOT projected',
+      '# on this host (documented no-op -- kernel-js HarnessSpec.hooks must',
+      '# never be silently dropped).',
+    );
+  }
   return lines.join('\n') + '\n';
 }
 
