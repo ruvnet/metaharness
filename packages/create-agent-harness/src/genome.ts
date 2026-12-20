@@ -21,7 +21,7 @@
 
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
-import { inventory, analyzeFiles, recommendPlan, type RepoProfile, type HarnessPlan } from './analyze-repo.js';
+import { inventory, analyzeFiles, recommendPlan, unsafeOutPathError, type RepoProfile, type HarnessPlan } from './analyze-repo.js';
 import { redactSecretsDeep } from './redact.js';
 import {
   resolveAgentTopology,
@@ -240,8 +240,14 @@ export async function genomeCmd(args: string[]): Promise<SubcommandResult> {
   const report = buildGenomeReport(dir);
 
   if (outPath) {
+    const resolvedOut = resolve(outPath);
+    const unsafe = unsafeOutPathError(resolvedOut);
+    if (unsafe) {
+      const err = { schema: 1 as const, error: 'out-path-unsafe', detail: unsafe, exitCode: 2 };
+      return { code: 2, lines: [bundle || json ? JSON.stringify(err, null, 2) : `harness genome: ${unsafe}`] };
+    }
     try {
-      writeFileSync(resolve(outPath), JSON.stringify(report.genome, null, 2) + '\n', 'utf-8');
+      writeFileSync(resolvedOut, JSON.stringify(report.genome, null, 2) + '\n', 'utf-8');
     } catch (e) {
       const err = { schema: 1 as const, error: 'out-write-failed', detail: String(e), exitCode: 2 };
       return { code: 2, lines: [bundle || json ? JSON.stringify(err, null, 2) : `harness genome: failed to write --out: ${String(e)}`] };

@@ -13,6 +13,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
+import { unsafeOutPathError } from './analyze-repo.js';
 
 export type SubcommandResult = { code: number; lines: string[] };
 
@@ -229,6 +230,10 @@ export async function sbomCmd(args: string[]): Promise<SubcommandResult> {
   if (out) {
     const outPath = resolve(dir, out);
     await mkdir(dirname(outPath), { recursive: true });
+    const unsafe = unsafeOutPathError(outPath);
+    if (unsafe) {
+      return { code: 2, lines: [`harness sbom: ${unsafe}`] };
+    }
     await writeFile(outPath, JSON.stringify(doc, null, 2) + '\n', 'utf-8');
     lines.push(`  wrote ${outPath}`);
     return { code: 0, lines };

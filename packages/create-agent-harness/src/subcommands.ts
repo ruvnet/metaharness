@@ -13,6 +13,7 @@ import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { findWitness, readAndVerify } from './witness-client.js';
+import { unsafeOutPathError } from './analyze-repo.js';
 import { federateDispatch } from './federate.js';
 import { secretsDispatch } from './secrets.js';
 import { validate } from './validate.js';
@@ -290,6 +291,11 @@ export async function sign(args: string[]): Promise<SubcommandResult> {
     }
 
     const out = join(dir, '.harness', 'witness.json');
+    const unsafe = unsafeOutPathError(out);
+    if (unsafe) {
+      pushLines(lines, `harness sign: ${unsafe}`);
+      return { code: 1, lines };
+    }
     await writeFile(out, JSON.stringify(signedManifest, null, 2), 'utf-8');
     pushLines(lines, `Wrote witness manifest: ${out}`);
     pushLines(lines, `  entries: ${entries.length}`);

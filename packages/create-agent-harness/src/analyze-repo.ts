@@ -110,7 +110,7 @@ const HIGH_SIGNAL = ['README.md', 'package.json', 'Cargo.toml', 'pyproject.toml'
 const IGNORE_DIRS = new Set(['node_modules', '.git', 'dist', 'target', 'build', 'coverage', '.next', '.cache', 'vendor']);
 
 /** True only for a regular file that is not a symlink (lstat, never follows). */
-function isRegularFile(p: string, singleLink = false): boolean {
+export function isRegularFile(p: string, singleLink = false): boolean {
   try {
     const s = lstatSync(p);
     return s.isFile() && (!singleLink || s.nlink <= 1);
@@ -119,12 +119,29 @@ function isRegularFile(p: string, singleLink = false): boolean {
   }
 }
 
-function isSymlink(p: string): boolean {
+export function isSymlink(p: string): boolean {
   try {
     return lstatSync(p).isSymbolicLink();
   } catch {
     return false;
   }
+}
+
+/**
+ * Shared `--out <file>` write guard (CWE-59): refuses to write through a
+ * symlink or onto any non-regular-file path. The analyzed repo may be
+ * untrusted (e.g. a fresh `from-repo` clone or a checked-out PR branch), so
+ * every CLI command that writes a `--out` artifact under a caller-supplied
+ * path must call this before `writeFileSync`, not just `analyze-repo` itself.
+ * Returns a human-readable refusal reason, or null if the write is safe.
+ */
+export function unsafeOutPathError(p: string): string | null {
+  if (existsSync(p) || isSymlink(p)) {
+    if (!isRegularFile(p, true)) {
+      return `Refusing to write ${p}: it exists and is not a regular file (symlink or special file).`;
+    }
+  }
+  return null;
 }
 
 function dirExists(root: string, sub: string): boolean {
@@ -457,13 +474,10 @@ export async function analyzeRepoCmd(args: string[]): Promise<{ code: number; li
   const out = resolve(outDir ?? root);
   const profilePath = join(out, 'repo-profile.json');
   const planPath = join(out, 'harness-plan.json');
-  // The analyzed repo may be untrusted (e.g. a fresh `from-repo` clone): never
-  // write through a symlink or onto anything that is not a plain file.
   for (const p of [profilePath, planPath]) {
-    if (existsSync(p) || isSymlink(p)) {
-      if (!isRegularFile(p, true)) {
-        return { code: 1, lines: [`Refusing to write ${p}: it exists and is not a regular file (symlink or special file).`] };
-      }
+    const unsafe = unsafeOutPathError(p);
+    if (unsafe) {
+      return { code: 1, lines: [unsafe] };
     }
   }
   writeFileSync(profilePath, JSON.stringify(profile, null, 2) + '\n', 'utf-8');
