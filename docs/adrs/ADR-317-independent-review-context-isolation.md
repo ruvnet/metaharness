@@ -1,6 +1,6 @@
 # ADR 317: Independent review context isolation
 
-**Status**: Proposed
+**Status**: Proposed — first runner wired 2026-12-21 (production promotion gate only; research mode and other runners still unwired)
 
 Date: 2026-09-24
 
@@ -101,7 +101,7 @@ Behavioral promotion is separate. Issue #351 freezes four evaluator context arms
 
 - Positive: independent reviewers can be launched from a minimal, provenance-bound packet; worker reasoning, peer messages, prior verdicts, reward history, shared scratchpads, and reviewer identity cues are rejected structurally rather than by prompt instruction.
 - Negative: `packetDigest` is an unkeyed SHA-256 — it detects tampering between prepare and verify but does not authenticate the producer; trust comes from the caller-supplied expected tenant, candidate, task, policy, evaluator, and role. Identifier fields (up to 128 chars) remain a narrow side channel.
-- Neutral: the packet is exported from `@metaharness/flywheel` but no runner consumes it yet; enforcement requires a runner to build reviewer jobs exclusively from it.
+- Neutral (partially resolved 2026-12-21, Dream Cycle `flywheel-promotion`): `runProductionFlywheel`'s optional `reviewGate` hook is now the first runner call site — a winning candidate is only promoted if the packet it returns verifies against this generation's own bound digests (`tenantDigest`/`candidateDigest`/`taskDigest`/`policyDigest`/`evaluatorDigest`/`role: 'release'`); a missing, malformed, or mismatched packet blocks promotion and never authorizes one the base gate declined. Unset `reviewGate` is byte-identical to every run before this field existed. Still open: (a) research-mode `runFlywheelGenerations` and every non-flywheel runner remain unwired; (b) whether `reviewGate` is *required* is a per-call choice, not a manifest-bound, replay-provable commitment — a replayed bundle cannot yet distinguish "no reviewer was required" from "a reviewer ran off-manifest" (follow-up: fold a `reviewRequired` flag into `ProductionGateManifest`/`gateFingerprint`); (c) this wiring enforces that a returned packet is authentic and correctly bound, not that whoever implements `reviewGate` actually built it from an isolated reviewer context — that operational discipline is still the caller's responsibility, exactly as this ADR's Trust boundary section already states.
 
 ## Rollback
 

@@ -15,6 +15,12 @@ import type {
   HoldoutSuite, AnchorSuite, LineageStore, LineageCommit, LiftCurve, ReplayBundle, Score,
   GenerationCheckpoint, ResumeState, PairedOutcome,
 } from './types.js';
+import type { ReviewPacketExpectation } from './review-context.js';
+
+/** Bound identities a `reviewGate` hook's independent reviewer must attest against for one
+ *  generation's winning candidate (ADR-317). `generation` is informational only — it is not part
+ *  of the packet's verified expectation. */
+export type ReviewGateContext = ReviewPacketExpectation & { generation: number };
 
 /** Builds the per-item pairing a sequential-evidence rule (`withSequentialEvidence`, sequential.ts) needs,
  *  when — and only when — BOTH the baseline and candidate Score carry a suite-aligned `itemWins` vector
@@ -74,6 +80,16 @@ export interface FlywheelConfig {
   resumeFrom?: ResumeState;
   lineageStore?: LineageStore;
   rootId?: string;
+  /** Optional ADR-317 independent-reviewer gate, production mode only. Consulted ONLY after a
+   *  generation's winning candidate already passed every other promotion clause (never spends a
+   *  reviewer on a candidate that would be rejected anyway). Must return the raw, untrusted packet
+   *  a reviewer built with {@link prepareIndependentReviewPacket} from an evidence-only context that
+   *  excludes worker reasoning, peer messages, prior verdicts, reward history, and scratchpads. The
+   *  packet is verified against this generation's own bound digests (`ReviewGateContext`); a packet
+   *  that fails verification BLOCKS the promotion — this is an additional conjunctive AND on top of
+   *  the existing gate, never a bypass of it. Unset ⇒ byte-identical to every run before this field
+   *  existed (research mode never reads it; production without it is unchanged). */
+  reviewGate?: (ctx: ReviewGateContext) => unknown | Promise<unknown>;
 }
 
 export interface FlywheelResult {

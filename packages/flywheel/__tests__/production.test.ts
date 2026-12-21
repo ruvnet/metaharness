@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import {
   runFlywheelGenerations, makeSigner, gateFingerprint, meetsPromotionRule, withSequentialEvidence,
   createProductionManifest, createProductionPromotionRule, evidenceDigest, FileBudgetLimiter,
-  InMemoryBudgetLimiter, verifyReplayBundle,
+  InMemoryBudgetLimiter, verifyReplayBundle, prepareIndependentReviewPacket,
   type FlywheelConfig, type ProductionGateConfig, type ProductionGateManifest, type PromotionEvidence,
-  type Score, type Suite, type ResumeState,
+  type Score, type Suite, type ResumeState, type ReviewGateContext,
 } from '../src/index.js';
 
 // All evaluators and provenance below are synthetic test fixtures. No network/provider calls.
@@ -324,4 +324,85 @@ it('a custom rule cannot waive a selection-suite safety regression', async () =>
   expect(r.promotions).toHaveLength(0);
   expect(r.replayBundle.all_commits[0]!.failureReasons).toContain('safety_regressed');
   expect(f.calls()).toBe(2); // Selection rejects before spending on independent evidence.
+});
+
+// ADR-317 — wiring `verifyIndependentReviewPacket` into the one place in this package that actually
+// decides a LIVE promotion. review-context.ts shipped weeks ago with zero runner call sites; these
+// tests are the first to exercise it as a promotion gate rather than a standalone, untested-in-anger
+// utility.
+describe('ADR-317 independent-reviewer gate (production only)', () => {
+  it('is byte-identical to today when reviewGate is unset', async () => {
+    const signer = makeSigner();
+    const a = fixture(), b = fixture();
+    a.cfg.signer = signer; b.cfg.signer = signer;
+    const [ra, rb] = await Promise.all([runFlywheelGenerations(a.cfg), runFlywheelGenerations(b.cfg)]);
+    expect(evidenceDigest(ra.replayBundle)).toBe(evidenceDigest(rb.replayBundle));
+    expect(ra.replayBundle.all_commits[0]!.reviewVerdict).toBeUndefined();
+  });
+
+  it('promotes when the reviewer packet verifies against this generation\'s own bound digests', async () => {
+    const f = fixture();
+    let seen: ReviewGateContext | undefined;
+    f.cfg.reviewGate = (ctx) => {
+      seen = ctx;
+      return prepareIndependentReviewPacket({
+        reviewId: 'review.1', runId: 'run.1', tenantDigest: ctx.tenantDigest, candidateDigest: ctx.candidateDigest,
+        taskDigest: ctx.taskDigest, policyDigest: ctx.policyDigest, evaluatorDigest: ctx.evaluatorDigest, role: ctx.role,
+        createdAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        maxEvidenceBytes: 1024, evidence: [],
+      });
+    };
+    const r = await runFlywheelGenerations(f.cfg);
+    expect(r.promotions).toHaveLength(1);
+    expect(seen?.role).toBe('release');
+    expect(r.replayBundle.all_commits[0]!.reviewVerdict).toEqual({ ok: true, reason: 'ok' });
+  });
+
+  it('blocks an otherwise-promotable candidate when the packet fails verification', async () => {
+    const f = fixture();
+    f.cfg.reviewGate = () => ({ not: 'a valid packet' });
+    const r = await runFlywheelGenerations(f.cfg);
+    expect(r.promotions).toHaveLength(0);
+    const commit = r.replayBundle.all_commits[0]!;
+    expect(commit.reviewVerdict?.ok).toBe(false);
+    expect(commit.failureReasons.some((reason) => reason.startsWith('independent_review_invalid:'))).toBe(true);
+  });
+
+  it('blocks when the reviewGate hook throws, without crashing the run', async () => {
+    const f = fixture();
+    f.cfg.reviewGate = () => { throw new Error('reviewer service unreachable'); };
+    const r = await runFlywheelGenerations(f.cfg);
+    expect(r.promotions).toHaveLength(0);
+    expect(r.replayBundle.all_commits[0]!.failureReasons).toContain('independent_review_invalid:reviewer service unreachable');
+  });
+
+  it('never consults the reviewer for a candidate the base gate already rejects', async () => {
+    const f = fixture();
+    f.cfg.evaluator = async (p) => ({ primary: p.a!.length, noopRate: 0, costPerWin: 1, regressed: false });
+    let calls = 0;
+    f.cfg.reviewGate = () => { calls++; return {}; };
+    const r = await runFlywheelGenerations(f.cfg);
+    expect(r.promotions).toHaveLength(0);
+    expect(calls).toBe(0);
+  });
+
+  it('a valid packet never authorizes a promotion the base gate declined (packet blocks, never approves)', async () => {
+    const f = fixture(); const evaluator = f.cfg.evaluator;
+    f.cfg.anchor = { id: 'anchor', items: [{ task: 'anchor-0' }] }; f.production.anchorItemIds = ['anchor-0'];
+    f.cfg.evaluator = async (policy, suite) => {
+      const s = await evaluator(policy, suite);
+      return suite.id === 'anchor' ? { ...s, primary: 1, regressed: policy.a !== '' } : s;
+    };
+    f.cfg.reviewGate = (ctx) => prepareIndependentReviewPacket({
+      reviewId: 'review.2', runId: 'run.2', tenantDigest: ctx.tenantDigest, candidateDigest: ctx.candidateDigest,
+      taskDigest: ctx.taskDigest, policyDigest: ctx.policyDigest, evaluatorDigest: ctx.evaluatorDigest, role: ctx.role,
+      createdAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      maxEvidenceBytes: 1024, evidence: [],
+    });
+    const r = await runFlywheelGenerations(f.cfg);
+    expect(r.promotions).toHaveLength(0);
+    expect(r.replayBundle.all_commits[0]!.failureReasons).toContain('anchor_safety_regressed');
+    // The anchor regression already decided this before the reviewer ran, so no verdict was recorded.
+    expect(r.replayBundle.all_commits[0]!.reviewVerdict).toBeUndefined();
+  });
 });
