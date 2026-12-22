@@ -27,6 +27,7 @@ import { existsSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { scanMcp, envSecretGuarded, type Severity } from './mcp-scan.js';
 import { redactSecretsDeep } from './redact.js';
+import { unsafeOutPathError } from './analyze-repo.js';
 
 export type SubcommandResult = { code: number; lines: string[] };
 
@@ -309,8 +310,14 @@ export async function threatModelCmd(args: string[]): Promise<SubcommandResult> 
   const tm = buildThreatModel(dir);
 
   if (outPath) {
+    const resolvedOut = resolve(outPath);
+    const unsafe = unsafeOutPathError(resolvedOut);
+    if (unsafe) {
+      const err = { schema: 1 as const, error: 'out-path-unsafe', detail: unsafe, exitCode: 2 };
+      return { code: 2, lines: [bundle || json ? JSON.stringify(err, null, 2) : `harness threat-model: ${unsafe}`] };
+    }
     try {
-      writeFileSync(resolve(outPath), JSON.stringify(tm, null, 2) + '\n', 'utf-8');
+      writeFileSync(resolvedOut, JSON.stringify(tm, null, 2) + '\n', 'utf-8');
     } catch (e) {
       const err = { schema: 1 as const, error: 'out-write-failed', detail: String(e), exitCode: 2 };
       return { code: 2, lines: [bundle || json ? JSON.stringify(err, null, 2) : `harness threat-model: failed to write --out: ${String(e)}`] };

@@ -21,6 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { scanMcp } from './mcp-scan.js';
+import { unsafeOutPathError } from './analyze-repo.js';
 
 export type SubcommandResult = { code: number; lines: string[] };
 
@@ -279,6 +280,10 @@ export async function oiaManifestCmd(args: string[]): Promise<SubcommandResult> 
   if (!existsSync(harnessDir)) {
     try { mkdirSync(harnessDir, { recursive: true }); }
     catch (e) { return { code: 2, lines: [`failed to create .harness/: ${String(e)}`] }; }
+  }
+  const unsafe = unsafeOutPathError(manifestPath);
+  if (unsafe) {
+    return { code: 2, lines: [`harness oia-manifest: ${unsafe}`] };
   }
   try {
     writeFileSync(manifestPath, out, 'utf-8');
