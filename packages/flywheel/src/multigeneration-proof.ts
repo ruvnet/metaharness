@@ -371,22 +371,37 @@ export function verifyMultiGenerationEvidence(
       allRecursive = false;
     }
 
-    if (policy.requireAllControls && !exactControls(g)) failures.push(`${prefix}missing_controls`);
-    let maxControlPrimary = -Infinity;
-    for (const c of g.controls) {
-      if (!validOutcome(c.outcome) || !validProbe(c.improver)) failures.push(`${prefix}invalid_control`);
-      if (!sameBudget(g.childImprover.budget, c.improver.budget)) failures.push(`${prefix}unmatched_control_budget`);
-      maxControlPrimary = Math.max(maxControlPrimary, c.outcome.primary);
+    // `g.controls`/`g.reviewerAttestations` are typed as arrays, but `g` is untrusted (same root cause as
+    // this file's 2026-11-11/2026-11-16 fixes for `e.generations`/`itemWins`/`evidenceClass`): a corrupted
+    // or adversarial proof-bundle with `controls: null` (or missing/non-array) reaches `exactControls`'s
+    // `.map`, this loop's `for...of`, or `.length` directly and throws before any failure is recorded —
+    // under the DEFAULT policy (`requireAllControls: true`) this is not even an edge case, it is the
+    // default call path. Guarded the same way: reject non-array shape as a failure code, never throw.
+    let controlMargin = -Infinity;
+    if (!Array.isArray(g.controls)) {
+      failures.push(`${prefix}invalid_controls`);
+    } else {
+      if (policy.requireAllControls && !exactControls(g)) failures.push(`${prefix}missing_controls`);
+      let maxControlPrimary = -Infinity;
+      for (const c of g.controls) {
+        if (!validOutcome(c.outcome) || !validProbe(c.improver)) failures.push(`${prefix}invalid_control`);
+        if (!sameBudget(g.childImprover.budget, c.improver.budget)) failures.push(`${prefix}unmatched_control_budget`);
+        maxControlPrimary = Math.max(maxControlPrimary, c.outcome.primary);
+      }
+      controlMargin = g.controls.length ? g.child.primary - maxControlPrimary : -Infinity;
+      if (g.controls.length && controlMargin < policy.minControlPrimaryMargin) failures.push(`${prefix}control_margin_too_small`);
     }
-    const controlMargin = g.controls.length ? g.child.primary - maxControlPrimary : -Infinity;
-    if (g.controls.length && controlMargin < policy.minControlPrimaryMargin) failures.push(`${prefix}control_margin_too_small`);
 
     const validReviewerIds = new Set<string>();
     const validReviewerKeys = new Set<string>();
-    for (const a of g.reviewerAttestations) {
-      if (validAttestation(e.runId, g, a, expected.trustedReviewerKeys)) {
-        validReviewerIds.add(a.reviewerId);
-        validReviewerKeys.add(a.receipt.publicKey);
+    if (!Array.isArray(g.reviewerAttestations)) {
+      failures.push(`${prefix}invalid_reviewer_attestations`);
+    } else {
+      for (const a of g.reviewerAttestations) {
+        if (validAttestation(e.runId, g, a, expected.trustedReviewerKeys)) {
+          validReviewerIds.add(a.reviewerId);
+          validReviewerKeys.add(a.receipt.publicKey);
+        }
       }
     }
     // Reviewer labels do not establish independence if they alias the same signing key.
