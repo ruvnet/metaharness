@@ -141,9 +141,18 @@ export function claudeMd(spec: HarnessSpec): string {
  * left bare (mirrors host-hermes's YAML_RESERVED_BARE). */
 const YAML_RESERVED_BARE = /^(?:null|~|true|false|yes|no|on|off|[+-]?\d+(?:\.\d+)?)$/i;
 
-/** Quote a scalar for single-line YAML double-quoted context. */
-function yamlStr(s: string): string {
-  return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ')}"`;
+/**
+ * Quote a scalar for single-line YAML double-quoted context. JSON string
+ * syntax is a valid subset of YAML double-quoted scalar syntax (mirrors
+ * host-hermes's `yamlStr` / create-agent-harness's `host-config.ts` /
+ * apps/web-ui's `scaffold.ts`), so `JSON.stringify` is used rather than a
+ * hand-rolled backslash/quote escape: the hand-rolled version only escaped
+ * `\\`, `"` and CR/LF, leaving every other C0 control byte (0x00-0x08,
+ * 0x0B-0x0C, 0x0E-0x1F) in a name to pass through unescaped into the
+ * emitted double-quoted scalar — see `__tests__/yaml-escape.test.ts`.
+ */
+export function yamlStr(s: string): string {
+  return JSON.stringify(s.replace(/[\r\n]+/g, ' '));
 }
 
 /**
@@ -153,7 +162,7 @@ function yamlStr(s: string): string {
  * ordinary names ("reviewer", "code-review") readable and unquoted while
  * closing the injection gap for names with YAML-significant characters.
  */
-function yamlKey(s: string): string {
+export function yamlKey(s: string): string {
   const isSafeIdentifier = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(s);
   return isSafeIdentifier && !YAML_RESERVED_BARE.test(s) ? s : yamlStr(s);
 }
@@ -180,10 +189,16 @@ function commentSafe(s: string): string {
  * cannot break the YAML document.
  */
 export function agentMarkdown(a: AgentSpec): string {
-  const desc = (a.systemPrompt ?? `Agent: ${a.name}`)
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/[\r\n]+/g, ' ')
+  // Dream Cycle 2026-12-09 (adversarial-critic finding): this escaped
+  // backslash/quote/CRLF by hand, the same incomplete shape `yamlStr` had
+  // before tonight's fix — every other C0 control byte in a systemPrompt
+  // survived unescaped into this quoted scalar too. `JSON.stringify(...)`
+  // escapes all of them; `.slice(1, -1)` strips the quotes it adds so the
+  // existing manual `"${desc}"` wrap and `.slice(0, 200)` truncation below
+  // keep their exact prior shape/order — only the escaping completeness
+  // changes, see `__tests__/yaml-escape.test.ts`.
+  const desc = JSON.stringify((a.systemPrompt ?? `Agent: ${a.name}`).replace(/[\r\n]+/g, ' '))
+    .slice(1, -1)
     .slice(0, 200);
   return [
     '---',
