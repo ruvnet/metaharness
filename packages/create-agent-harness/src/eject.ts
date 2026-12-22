@@ -250,14 +250,25 @@ export async function runEject(opts: {
   }
 }
 
+/** Package names that `text` runs through npx, in a shell command or an MCP server entry. */
+function npxPackages(text: string, json: boolean): Set<string> {
+  const names = new Set<string>();
+  for (const m of text.matchAll(/\bnpx(?:\s+-\S+)*\s+([a-z][\w-]*)/g)) names.add(m[1]);
+  if (json) {
+    // "command": "npx", "args": ["-y", "<name>@latest", ...]
+    for (const part of text.split('"npx"').slice(1)) {
+      for (const m of part.slice(0, 200).matchAll(/"([a-z][\w-]*)(?:@[^"]*)?"/g)) names.add(m[1]);
+    }
+  }
+  return names;
+}
+
 /** Written files with an `npx <name>` command or an npx MCP server for <name>. */
 async function filesRunningPackage(dir: string, files: string[], name: string): Promise<string[]> {
-  const shell = new RegExp(`\\bnpx(?:\\s+-\\S+)*\\s+${name}(?![\\w-])`);
-  const args = new RegExp(`"npx"[\\s\\S]{0,200}?"${name}(?:@[^"]*)?"`);
   const hits: string[] = [];
   for (const f of files) {
     const text = await readFile(join(dir, ...f.split('/')), 'utf-8');
-    if (shell.test(text) || (f.endsWith('.json') && args.test(text))) hits.push(f);
+    if (npxPackages(text, f.endsWith('.json')).has(name)) hits.push(f);
   }
   return hits;
 }
