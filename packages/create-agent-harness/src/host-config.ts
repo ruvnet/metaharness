@@ -32,6 +32,40 @@ function yamlKey(s: string): string {
   return isSafeIdentifier && !YAML_RESERVED_BARE.test(s) ? s : JSON.stringify(s.replace(/[\r\n]+/g, ' '));
 }
 
+/**
+ * Escape a string for a TOML basic string literal (kept in lockstep with
+ * `@metaharness/host-codex`'s `tomlEscape()` — this module is intentionally
+ * dependency-free, see header).
+ */
+function tomlEscape(s: string): string {
+  return s
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\t/g, '\\t')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, c => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+}
+
+/** TOML bare-key charset per the TOML spec: `[A-Za-z0-9_-]+`. */
+const TOML_BARE_KEY = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * Render a TOML dotted table-header key, quoting it when it isn't a safe
+ * bare key (kept in lockstep with `@metaharness/host-codex`'s `tomlKey()`,
+ * already hardened against this — see header). `cfg.name` is unconstrained
+ * at this type's level and lands in `[mcp_servers.<name>]` table-header
+ * position for the codex case below; a name containing `]`, `.`, `#`, or a
+ * newline previously closed the table header early and injected an
+ * arbitrary top-level TOML key — the same "unescaped name breaks a
+ * generated structured-config document" shape as the hermes/github-actions
+ * fixes above (ADR-046).
+ */
+function tomlKey(s: string): string {
+  return TOML_BARE_KEY.test(s) ? s : `"${tomlEscape(s)}"`;
+}
+
 export interface HostConfigInput {
   name: string;
   description: string;
@@ -113,11 +147,12 @@ export function hostConfigFiles(host: string, cfg: HostConfigInput): HostFile[] 
       return []; // templates own the .claude/ tree
 
     case 'codex': {
+      const tomlTableHeader = `[mcp_servers.${tomlKey(cfg.name)}]`;
       const toml = cfg.mcp === 'off'
         ? `# ${cfg.name} — MCP disabled at scaffold time.\n`
         : cfg.mcp === 'remote'
-          ? `[mcp_servers.${cfg.name}]\ntype = "http"\nurl = "https://localhost:8787/mcp"\n`
-          : `[mcp_servers.${cfg.name}]\ncommand = "node"\nargs = ["./bin/mcp.js"]\n`;
+          ? `${tomlTableHeader}\ntype = "http"\nurl = "https://localhost:8787/mcp"\n`
+          : `${tomlTableHeader}\ncommand = "node"\nargs = ["./bin/mcp.js"]\n`;
       return [
         { path: '.codex/config.toml', content: toml },
         { path: 'AGENTS.md', content: `# ${cfg.name}\n\n${cfg.description}\n\n## Behavioral rules\n\n- Use the harness's MCP tools (\`mcp__${cfg.name}__*\`) for orchestration.\n- Defer destructive operations to the user.\n` },

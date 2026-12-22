@@ -263,6 +263,43 @@ function yamlCommentSafe(s: string): string {
   return s.replace(/[\r\n]+/g, ' ');
 }
 
+/**
+ * Escape a string for a TOML basic string literal (kept in lockstep with
+ * `@metaharness/host-codex`'s `tomlEscape()` and the CLI scaffold path's
+ * copy in `packages/create-agent-harness/src/host-config.ts` — duplicated
+ * here rather than shared via import, same ADR-027 rationale as `yamlKey()`
+ * above).
+ */
+function tomlEscape(s: string): string {
+  return s
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\t/g, '\\t')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, c => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+}
+
+/** TOML bare-key charset per the TOML spec: `[A-Za-z0-9_-]+`. */
+const TOML_BARE_KEY = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * Render a TOML dotted table-header key, quoting it when it isn't a safe
+ * bare key (kept in lockstep with `@metaharness/host-codex`'s `tomlKey()`,
+ * already hardened against this). `cfg.name` is unconstrained at this
+ * type's level and lands in `[mcp_servers.<name>]` table-header position in
+ * `codexConfig()` below, and in a basic-string value (`"<name>@latest"`) in
+ * the same function — a name containing `]`, `.`, `#`, or a newline
+ * previously closed the table header early and injected an arbitrary
+ * top-level TOML key, the same "unescaped name breaks a generated
+ * structured-config document" shape as the `yamlKey()`/`shellDq()` fixes
+ * above (ADR-046).
+ */
+function tomlKey(s: string): string {
+  return TOML_BARE_KEY.test(s) ? s : `"${tomlEscape(s)}"`;
+}
+
 /** The MCP server entry a host config registers, or null when MCP is off. */
 function mcpServerEntry(cfg: HarnessConfig): Record<string, unknown> | null {
   if (cfg.primitives.mcp === 'off') return null;
@@ -479,10 +516,11 @@ function claudeSettings(cfg: HarnessConfig): string {
 
 function codexConfig(cfg: HarnessConfig): string {
   if (cfg.primitives.mcp === 'off') return `# ${cfg.name} — MCP disabled at scaffold time.\n`;
+  const tableHeader = `[mcp_servers.${tomlKey(cfg.name)}]`;
   if (cfg.primitives.mcp === 'remote') {
-    return `[mcp_servers.${cfg.name}]\ntype = "http"\nurl = "https://localhost:8787/mcp"\n`;
+    return `${tableHeader}\ntype = "http"\nurl = "https://localhost:8787/mcp"\n`;
   }
-  return `[mcp_servers.${cfg.name}]\ncommand = "npx"\nargs = ["-y", "${cfg.name}@latest", "mcp", "start"]\n`;
+  return `${tableHeader}\ncommand = "npx"\nargs = ["-y", "${tomlEscape(cfg.name)}@latest", "mcp", "start"]\n`;
 }
 
 function harnessManifest(cfg: HarnessConfig): string {
