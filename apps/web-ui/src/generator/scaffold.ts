@@ -263,13 +263,28 @@ function yamlCommentSafe(s: string): string {
   return s.replace(/[\r\n]+/g, ' ');
 }
 
-/** The MCP server entry a host config registers, or null when MCP is off. */
+/**
+ * The MCP server entry a host config registers, or null when MCP is off.
+ *
+ * Dream-cycle 2026-12-04 (host-adapters): local mode previously launched
+ * `npx -y <name>@latest mcp start` — resolving the harness's OWN name
+ * against the public npm registry before it has ever been published. That
+ * either 404s or, if an unrelated package already exists under that name,
+ * silently installs and runs a stranger's code (dependency confusion), with
+ * no confirmation step. The harness's own `packageJson()` above already
+ * builds a local entry point at `dist/mcp/server.js` (`scripts.mcp`), so the
+ * launch command invokes that directly instead — mirroring the CLI scaffold
+ * path's own local-only launch command (`host-config.ts`, ADR-027), which
+ * never depended on npm resolution either. (Its own entry point differs —
+ * `./bin/mcp.js`, a prebuilt asset vs. this generator's tsc-built
+ * `dist/mcp/server.js` — so the exact literal is not shared verbatim.)
+ */
 function mcpServerEntry(cfg: HarnessConfig): Record<string, unknown> | null {
   if (cfg.primitives.mcp === 'off') return null;
   if (cfg.primitives.mcp === 'remote') {
     return { type: 'http', url: `https://localhost:8787/mcp`, headers: { Authorization: 'Bearer ${HARNESS_MCP_TOKEN}' } };
   }
-  return { command: 'npx', args: ['-y', `${cfg.name}@latest`, 'mcp', 'start'] };
+  return { command: 'node', args: ['dist/mcp/server.js'] };
 }
 
 function hostFiles(host: HostId, cfg: HarnessConfig): GenFile[] {
@@ -304,7 +319,7 @@ function hostFiles(host: HostId, cfg: HarnessConfig): GenFile[] {
       // ADR-046 — verified against real openclaw 2026.6.8: MCP nests under
       // `mcp.servers` with `enabled` (NOT top-level `mcp_servers`); openclaw has
       // no top-level allow/deny permissions concept.
-      const servers = mcpServerEntry(cfg) ? { [cfg.name]: { enabled: true, command: 'npx', args: ['-y', `${cfg.name}@latest`, 'mcp', 'start'] } } : {};
+      const servers = mcpServerEntry(cfg) ? { [cfg.name]: { enabled: true, command: 'node', args: ['dist/mcp/server.js'] } } : {};
       return [{ path: '.openclaw/openclaw.json', content: JSON.stringify({ mcp: { servers } }, null, 2) + '\n' }];
     }
     case 'rvm': {
@@ -339,7 +354,7 @@ function hostFiles(host: HostId, cfg: HarnessConfig): GenFile[] {
       // `permission` object, NOT under mcp.
       const body = {
         $schema: 'https://opencode.ai/schema/opencode.json',
-        mcp: server ? { [cfg.name]: { type: 'local', command: ['npx', '-y', `${cfg.name}@latest`, 'mcp', 'start'], enabled: true } } : {},
+        mcp: server ? { [cfg.name]: { type: 'local', command: ['node', 'dist/mcp/server.js'], enabled: true } } : {},
         permission: {
           edit: cfg.mcpPolicy.allowFileWrite ? 'allow' : 'ask',
           bash: { '*': cfg.mcpPolicy.allowShell ? 'allow' : 'ask', 'rm *': 'deny', 'git push *': 'deny' },
@@ -469,7 +484,7 @@ function claudeSettings(cfg: HarnessConfig): string {
   const server = mcpServerEntry(cfg);
   const settings: Record<string, unknown> = {
     permissions: {
-      allow: [`Bash(npx ${cfg.name}*)`, ...(server ? [`mcp__${cfg.name}__*`] : [])],
+      allow: [...(server ? [`mcp__${cfg.name}__*`] : [])],
       deny: ['Read(./.env)', 'Read(./.env.*)'],
     },
     ...(server ? { mcpServers: { [cfg.name]: server } } : {}),
@@ -482,7 +497,7 @@ function codexConfig(cfg: HarnessConfig): string {
   if (cfg.primitives.mcp === 'remote') {
     return `[mcp_servers.${cfg.name}]\ntype = "http"\nurl = "https://localhost:8787/mcp"\n`;
   }
-  return `[mcp_servers.${cfg.name}]\ncommand = "npx"\nargs = ["-y", "${cfg.name}@latest", "mcp", "start"]\n`;
+  return `[mcp_servers.${cfg.name}]\ncommand = "node"\nargs = ["dist/mcp/server.js"]\n`;
 }
 
 function harnessManifest(cfg: HarnessConfig): string {

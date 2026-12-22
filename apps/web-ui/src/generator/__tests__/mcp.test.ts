@@ -60,7 +60,10 @@ describe('MCP primitive — local', () => {
   it('claude settings register the stdio MCP server', () => {
     const f = file(cfg(), '.claude/settings.json')!;
     const s = JSON.parse(f.content);
-    expect(s.mcpServers['acme-bot'].command).toBe('npx');
+    // Dream-cycle 2026-12-04: local mode launches the harness's own built
+    // entry point directly, not via `npx <name>@latest` (dependency
+    // confusion risk against an unpublished harness name).
+    expect(s.mcpServers['acme-bot']).toEqual({ command: 'node', args: ['dist/mcp/server.js'] });
     expect(s.permissions.allow).toContain('mcp__acme-bot__*');
   });
 });
