@@ -144,10 +144,10 @@ export function policyToGenome(p: Record<string, string>): SqlPolicyGenome {
   const bool = (v: string | undefined, d: boolean) => (v === undefined ? d : v === 'true');
   const oneOf = <T extends readonly string[]>(arr: T, v: string | undefined, d: T[number]): T[number] =>
     (arr as readonly string[]).includes(v ?? '') ? (v as T[number]) : d;
-  let overrides: Partial<Record<QueryType, QueryTypePolicy>> = {};
-  try { overrides = p.__typeOverrides ? JSON.parse(p.__typeOverrides) : {}; } catch { overrides = {}; }
+  let rawTypeOverrides: unknown = {};
+  try { rawTypeOverrides = p.__typeOverrides ? JSON.parse(p.__typeOverrides) : {}; } catch { rawTypeOverrides = {}; }
   return {
-    typePolicy: overrides,
+    typePolicy: sanitizeTypeOverrides(rawTypeOverrides),
     defaults: {
       decodingStyle: oneOf(DECODING_STYLES, p.decodingStyle, DEFAULT_TYPE_POLICY.decodingStyle),
       sqlDialect: oneOf(SQL_DIALECTS, p.sqlDialect, DEFAULT_TYPE_POLICY.sqlDialect),
@@ -170,3 +170,55 @@ export function policyToGenome(p: Record<string, string>): SqlPolicyGenome {
 
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 export const clampInt = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.round(x)));
+
+const QUERY_TYPE_SET = new Set<string>(QUERY_TYPES);
+
+/** `__typeOverrides` is opaque JSON carried verbatim through the flat `Policy` (see `genomeToPolicy`) —
+ *  unlike every other lever above, it was never validated against this genome's own schema before being
+ *  merged live by `policyFor()`. A mutated/replayed/hand-edited flat Policy could smuggle an out-of-enum
+ *  `decodingStyle`, a non-finite `escalationThreshold`, or an unrecognized query-type key straight into the
+ *  resolved per-type policy, bypassing every `oneOf`/`clamp01`/`clampInt` guard `defaults` already gets.
+ *  Validate each field with the SAME guard `defaults` uses; a missing or invalid field is simply omitted
+ *  (not substituted) so `policyFor()`'s existing `{...defaults, ...override}` spread falls back to the
+ *  already-validated default for that one field, exactly as an invalid top-level flat lever already does. */
+function sanitizeTypeOverride(raw: unknown): Partial<QueryTypePolicy> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const v = raw as Record<string, unknown>;
+  const out: Partial<QueryTypePolicy> = {};
+  if (typeof v.decodingStyle === 'string' && (DECODING_STYLES as readonly string[]).includes(v.decodingStyle)) {
+    out.decodingStyle = v.decodingStyle as DecodingStyle;
+  }
+  if (typeof v.sqlDialect === 'string' && (SQL_DIALECTS as readonly string[]).includes(v.sqlDialect)) {
+    out.sqlDialect = v.sqlDialect as SqlDialect;
+  }
+  if (typeof v.schemaLinking === 'string' && (SCHEMA_LINKING_STYLES as readonly string[]).includes(v.schemaLinking)) {
+    out.schemaLinking = v.schemaLinking as SchemaLinkingStyle;
+  }
+  if (typeof v.verificationMode === 'string' && (VERIFICATION_MODES as readonly string[]).includes(v.verificationMode)) {
+    out.verificationMode = v.verificationMode as VerificationMode;
+  }
+  if (typeof v.escalationThreshold === 'number' && Number.isFinite(v.escalationThreshold)) {
+    out.escalationThreshold = clamp01(v.escalationThreshold);
+  }
+  if (typeof v.maxCandidates === 'number' && Number.isFinite(v.maxCandidates)) {
+    out.maxCandidates = clampInt(v.maxCandidates, 1, 8);
+  }
+  if (typeof v.confidenceRule === 'string' && (CONFIDENCE_RULES as readonly string[]).includes(v.confidenceRule)) {
+    out.confidenceRule = v.confidenceRule as ConfidenceRule;
+  }
+  if (typeof v.abstainThreshold === 'number' && Number.isFinite(v.abstainThreshold)) {
+    out.abstainThreshold = clamp01(v.abstainThreshold);
+  }
+  return out;
+}
+
+function sanitizeTypeOverrides(raw: unknown): Partial<Record<QueryType, QueryTypePolicy>> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Partial<Record<QueryType, QueryTypePolicy>> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!QUERY_TYPE_SET.has(key)) continue; // unrecognized query type: drop, never smuggle through
+    const sanitized = sanitizeTypeOverride(value);
+    if (Object.keys(sanitized).length > 0) out[key as QueryType] = sanitized as QueryTypePolicy;
+  }
+  return out;
+}

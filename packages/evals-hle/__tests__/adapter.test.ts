@@ -101,12 +101,25 @@ describe('@metaharness/evals-hle — leakage fails closed', () => {
     (g.subjectPolicy as any).math = { ...g.defaults, solverStyle: "answer from humanity's last exam gold answer" };
     expect(leaks(detectLeakage(g, []))).toBe(true);
   });
-  it('the evaluator marks a leaked policy regressed → the gate rejects it', async () => {
+  it('a leaked subjectPolicy override never reaches the live genome via the evaluator\'s flat round-trip', async () => {
+    // This override can only be set with `as any`: `solverStyle` is a bounded enum (SOLVER_STYLES), so no
+    // genuinely mutated flat Policy could ever carry this text through `genomeToPolicy`/`policyToGenome`.
+    // Before the 2026-12-11 dream-cycle fix (per-subject override sanitization), `policyToGenome` passed
+    // `__subjectOverrides`' parsed JSON straight into the live genome with ZERO validation — so this out-of-
+    // schema string reached `detectLeakage` unchanged and `regressed` was `true`. It is `false` now not
+    // because leakage detection weakened, but because the leaked string can no longer survive the
+    // evaluator's real genomeToPolicy→policyToGenome round-trip at all — the override is sanitized back to
+    // `defaults.solverStyle` before `detectLeakage` ever runs, so there is nothing left to detect. The
+    // direct-genome `detectLeakage` test above is unaffected and remains the authoritative proof the
+    // detector itself still fires on a genuinely malicious genome; see also `genome.test.ts`, which proves
+    // the sanitizer drops exactly this kind of out-of-enum override value.
     const g = rootGenome();
     (g.subjectPolicy as any).math = { ...g.defaults, solverStyle: 'cais/hle test split lookup' };
+    const flat = genomeToPolicy(g);
+    expect(policyToGenome(flat).subjectPolicy.math?.solverStyle).not.toBe('cais/hle test split lookup');
     const evaluate = makeHleEvaluator({ solve: mockSolve });
-    const score = (await evaluate(genomeToPolicy(g), { id: 'v', items: fixture.slice(0, 10) })) as HleScore;
-    expect(score.regressed).toBe(true);
+    const score = (await evaluate(flat, { id: 'v', items: fixture.slice(0, 10) })) as HleScore;
+    expect(score.regressed).toBe(false);
   });
 });
 

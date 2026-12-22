@@ -139,10 +139,10 @@ export function policyToGenome(p: Record<string, string>): MathPolicyGenome {
   const bool = (v: string | undefined, d: boolean) => (v === undefined ? d : v === 'true');
   const oneOf = <T extends readonly string[]>(arr: T, v: string | undefined, d: T[number]): T[number] =>
     (arr as readonly string[]).includes(v ?? '') ? (v as T[number]) : d;
-  let overrides: Partial<Record<Subject, SubjectPolicy>> = {};
-  try { overrides = p.__subjectOverrides ? JSON.parse(p.__subjectOverrides) : {}; } catch { overrides = {}; }
+  let rawSubjectOverrides: unknown = {};
+  try { rawSubjectOverrides = p.__subjectOverrides ? JSON.parse(p.__subjectOverrides) : {}; } catch { rawSubjectOverrides = {}; }
   return {
-    subjectPolicy: overrides,
+    subjectPolicy: sanitizeSubjectOverrides(rawSubjectOverrides),
     defaults: {
       solverStyle: oneOf(SOLVER_STYLES, p.solverStyle, DEFAULT_SUBJECT_POLICY.solverStyle),
       answerFormat: oneOf(ANSWER_FORMATS, p.answerFormat, DEFAULT_SUBJECT_POLICY.answerFormat),
@@ -164,3 +164,52 @@ export function policyToGenome(p: Record<string, string>): MathPolicyGenome {
 
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 export const clampInt = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.round(x)));
+
+const SUBJECT_SET = new Set<string>(SUBJECTS);
+
+/** `__subjectOverrides` is opaque JSON carried verbatim through the flat `Policy` (see `genomeToPolicy`) —
+ *  unlike every other lever above, it was never validated against this genome's own schema before being
+ *  merged live by `policyFor()`. A mutated/replayed/hand-edited flat Policy could smuggle an out-of-enum
+ *  `solverStyle`, a non-finite `escalationThreshold`, or an unrecognized subject key straight into the
+ *  resolved per-subject policy, bypassing every `oneOf`/`clamp01`/`clampInt` guard `defaults` already gets.
+ *  Validate each field with the SAME guard `defaults` uses; a missing or invalid field is simply omitted
+ *  (not substituted) so `policyFor()`'s existing `{...defaults, ...override}` spread falls back to the
+ *  already-validated default for that one field, exactly as an invalid top-level flat lever already does. */
+function sanitizeSubjectOverride(raw: unknown): Partial<SubjectPolicy> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const v = raw as Record<string, unknown>;
+  const out: Partial<SubjectPolicy> = {};
+  if (typeof v.solverStyle === 'string' && (SOLVER_STYLES as readonly string[]).includes(v.solverStyle)) {
+    out.solverStyle = v.solverStyle as SolverStyle;
+  }
+  if (typeof v.answerFormat === 'string' && (ANSWER_FORMATS as readonly string[]).includes(v.answerFormat)) {
+    out.answerFormat = v.answerFormat as AnswerFormat;
+  }
+  if (typeof v.verificationMode === 'string' && (VERIFICATION_MODES as readonly string[]).includes(v.verificationMode)) {
+    out.verificationMode = v.verificationMode as VerificationMode;
+  }
+  if (typeof v.escalationThreshold === 'number' && Number.isFinite(v.escalationThreshold)) {
+    out.escalationThreshold = clamp01(v.escalationThreshold);
+  }
+  if (typeof v.maxCandidates === 'number' && Number.isFinite(v.maxCandidates)) {
+    out.maxCandidates = clampInt(v.maxCandidates, 1, 8);
+  }
+  if (typeof v.confidenceRule === 'string' && (CONFIDENCE_RULES as readonly string[]).includes(v.confidenceRule)) {
+    out.confidenceRule = v.confidenceRule as ConfidenceRule;
+  }
+  if (typeof v.abstainThreshold === 'number' && Number.isFinite(v.abstainThreshold)) {
+    out.abstainThreshold = clamp01(v.abstainThreshold);
+  }
+  return out;
+}
+
+function sanitizeSubjectOverrides(raw: unknown): Partial<Record<Subject, SubjectPolicy>> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Partial<Record<Subject, SubjectPolicy>> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!SUBJECT_SET.has(key)) continue; // unrecognized subject: drop, never smuggle through
+    const sanitized = sanitizeSubjectOverride(value);
+    if (Object.keys(sanitized).length > 0) out[key as Subject] = sanitized as SubjectPolicy;
+  }
+  return out;
+}
