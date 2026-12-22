@@ -107,6 +107,54 @@ best-predicted if none clear it / no bar is set). Feed it your own eval logs;
 the more examples, the closer it gets to the per-query oracle (DRACO's learning
 curve was still rising at n=19).
 
+## Escalation: what next after a failure (ADR-326/327/328)
+
+`Router.route()` picks one candidate. `escalate()` climbs a **ladder** when an attempt fails. Each rung is (agent, model, effort), and every effort of a model is tried before the next model. The router never runs or grades the agent: your `attempt()` does both, and its verdict is the only judge.
+
+```ts
+import { effortLadder, escalate, develop, simExperience } from '@metaharness/router';
+import { SimMemory } from '@metaharness/darwin';
+
+// hermes (no effort dial) -> haiku@low -> haiku@medium -> opus@low -> opus@medium
+const ladder = effortLadder([
+  { agent: 'hermes', model: 'qwen-local', efforts: [], cost: 0 },
+  { agent: 'claude-code', model: 'claude-haiku-5-5', cost: { low: 1, medium: 2 } },
+  { agent: 'claude-code', model: 'claude-opus-5-5', cost: { low: 10, medium: 20 } },
+]);
+
+// Remember every attempt (failures included) in Darwin's SIM store.
+const memory = simExperience(new SimMemory('.metaharness/escalation-sim.json'), {
+  scope: { ownerId: 'me', repoId: 'my-repo', benchmarkId: 'dev', harnessVersion: '1' },
+});
+
+const receipt = await escalate({
+  problemKey: 'my-task/code/rust', ladder, memory, maxCost: 40,
+  attempt: async (rung, ctx) => {
+    const ok = await runAgentAndTests(rung, ctx);       // your executor and your gate
+    return { success: ok.passed, score: ok.coverage, diagnosis: ok.failures.join('; '), result: ok.workspace };
+  },
+});
+// receipt.termination: success | ladder_exhausted | budget_exhausted | max_escalations | attempt_error
+```
+
+Each attempt is told why earlier attempts failed. `ctx.feedback` holds the distinct diagnoses of this climb's failures, newest first, then those remembered from earlier climbs (`feedbackLimit`, default 5). `ctx.bestFailed` is this climb's best failed attempt with its `result`. Put the feedback in the agent's prompt, and build on `bestFailed.result` to repair instead of starting over. Diagnoses come from your grader: treat them as data, not instructions.
+
+The next climb of `my-task/code/rust` starts at the cheapest rung that succeeded and skips rungs that failed. The receipt's `plan.skipped` gives every skip with its reason. Evidence from other, similar problems is reported as `plan.priors` and never skips a rung.
+
+`develop()` runs stages in sequence, each with its own problem key and ladder. A repair stage receives the best failed work of the stage it depends on:
+
+```ts
+await develop({
+  memory, maxCost: 100, attempt,
+  stages: [
+    { name: 'code-go',   problemKey: 'my-task/code/go',   ladder: goLadder },
+    { name: 'code-rust', problemKey: 'my-task/code/rust', ladder: rustLadder },
+    { name: 'debug',     problemKey: 'my-task/debug',     ladder: debugLadder,
+      dependsOn: 'code-rust', seed: 'best-failed', onlyIfDependencyFailed: true },
+  ],
+});
+```
+
 ## Why this and not "a bigger model" / "more structure"
 
 DRACO measured it honestly: structure degrades quality, and a cheap model

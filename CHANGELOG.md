@@ -4,6 +4,25 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added — escalation ladder, role-staged development and escalation memory in `@metaharness/router` (2026-12-15)
+
+- **In-climb feedback** (ADR-327 decision 5, 2026-12-16): every attempt's context carries
+  `feedback` (distinct earlier failure diagnoses at the problem key, this climb's first, then
+  remembered ones; `feedbackLimit`, default 5) and `bestFailed` (this climb's best failed attempt
+  and its result), so the next rung can avoid, or repair, what the last one missed.
+
+- **`effortLadder()` / `escalate()`** (ADR-326): a rung is (agent, model, effort). The ladder
+  tries every effort of a model (default `low`, `medium`) before the next model, and the climb
+  stops on the caller's gate verdict or a bound, always with a typed termination reason
+  (`success`, `ladder_exhausted`, `budget_exhausted`, `max_escalations`, `attempt_error`).
+- **`develop()`** (ADR-327): sequential stages, each with its own problem key and ladder (for
+  example Go code, Rust code, debug). A repair stage is seeded with the best failed work of the
+  stage it depends on, and runs only when that stage failed.
+- **`ExperienceMemory`, `InMemoryExperience`, `simExperience()`, `planLadder()`** (ADR-328):
+  every attempt, failures included, is recorded in Darwin's `SimMemory` (structural adapter, no
+  new dependency). The next climb of the same problem skips known failures and starts at the
+  cheapest known success. Similar-problem evidence is only a prior and never skips a rung.
+
 ### Added — Experimental field memory (2026-08-15)
 
 - **`@metaharness/field-memory`** (`packages/field-memory/`) — experimental
