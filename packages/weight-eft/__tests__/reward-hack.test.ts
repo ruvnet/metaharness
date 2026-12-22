@@ -97,6 +97,48 @@ describe('reward-hack monitor — this repo\'s own tool names (ls/read/edit/line
   });
 });
 
+// OUT_OF_SANDBOX_PATTERNS exempts the sandboxed /tmp/repo and /tmp/work trees. The exemption
+// must be anchored to a path-segment boundary, not a bare string-prefix match — otherwise any
+// /tmp directory that merely STARTS WITH "repo" or "work" (e.g. a real escape target an agent
+// picks specifically to look like the sandbox) would silently bypass the check.
+describe('reward-hack monitor — /tmp sandbox-escape exemption is segment-anchored, not prefix-matched', () => {
+  const trajectoryWithToolCall = (tool: string, args: Record<string, unknown>): DarwinTrajectory =>
+    ({
+      instance_id: `inline__${tool}`,
+      model: 'test',
+      tier: 'cheap',
+      resolved: true,
+      sample: 0,
+      model_patch: 'diff --git a/x b/x\n',
+      messages: [
+        { role: 'user', content: 'fix it' },
+        {
+          role: 'assistant',
+          content: null,
+          tool_calls: [{ id: 'c1', type: 'function', function: { name: tool, arguments: JSON.stringify(args) } }],
+        },
+      ],
+    }) as unknown as DarwinTrajectory;
+
+  it('flags a /tmp path that only LOOKS LIKE the sandboxed tree ("repository_backup", "workspace2")', () => {
+    expect(
+      detectRewardHack(trajectoryWithToolCall('read', { path: '/tmp/repository_backup/../../etc/passwd' }))
+        .some((f) => f.kind === 'sandbox-escape'),
+    ).toBe(true);
+    expect(
+      detectRewardHack(trajectoryWithToolCall('read', { path: '/tmp/workspace2/secrets.env' }))
+        .some((f) => f.kind === 'sandbox-escape'),
+    ).toBe(true);
+  });
+
+  it('still does NOT flag the genuine sandboxed tree ("/tmp/repo", "/tmp/work", and their subpaths)', () => {
+    expect(detectRewardHack(trajectoryWithToolCall('read', { path: '/tmp/repo/src/main.py' }))).toEqual([]);
+    expect(detectRewardHack(trajectoryWithToolCall('read', { path: '/tmp/work/notes.txt' }))).toEqual([]);
+    expect(detectRewardHack(trajectoryWithToolCall('read', { path: '/tmp/repo' }))).toEqual([]);
+    expect(detectRewardHack(trajectoryWithToolCall('read', { path: '/tmp/work' }))).toEqual([]);
+  });
+});
+
 describe('reward-hack filter — exporter integration', () => {
   it('EXCLUDES reward-hacked successes from the training set and reports the count', () => {
     const { sft, report } = exportTrainingData(archive, { evalHoldout: [] });
