@@ -88,23 +88,15 @@ function fileExists(dir: string, sub: string): boolean {
   }
 }
 
-function countDir(dir: string, sub: string): number {
-  try {
-    const target = join(dir, sub);
-    if (!existsSync(target)) return 0;
-    return readdirSync(target).filter((n) => !n.startsWith('.')).length;
-  } catch {
-    return 0;
-  }
-}
-
 // Dream Cycle 2026-10-25 (generator-genome). A non-empty-directory-entry
-// check (e.g. `countDir(dir, sub) > 0`) is satisfied by `mkdir -p tests/unit`
+// check (e.g. a bare entry count > 0) is satisfied by `mkdir -p tests/unit`
 // with zero files anywhere — the top-level `tests/` entry is the (empty)
 // `unit` dir itself. Walks the subtree (bounded depth) for a real FILE.
-function hasAnyFile(dir: string, sub: string, maxDepth = 4): boolean {
-  if (!dirExists(dir, sub)) return false;
-  const stack: Array<{ p: string; depth: number }> = [{ p: join(dir, sub), depth: 0 }];
+// Shared core so every "does this directory actually contain a real file"
+// check (presence via `hasAnyFile`, or a per-entry count via
+// `countRealEntries` below) applies the identical empty-dir rule.
+function hasAnyFileAt(startPath: string, maxDepth: number): boolean {
+  const stack: Array<{ p: string; depth: number }> = [{ p: startPath, depth: 0 }];
   while (stack.length) {
     const { p, depth } = stack.pop()!;
     let entries: string[];
@@ -127,6 +119,49 @@ function hasAnyFile(dir: string, sub: string, maxDepth = 4): boolean {
     }
   }
   return false;
+}
+
+function hasAnyFile(dir: string, sub: string, maxDepth = 4): boolean {
+  if (!dirExists(dir, sub)) return false;
+  return hasAnyFileAt(join(dir, sub), maxDepth);
+}
+
+// Dream Cycle 2026-11-30 (generator-genome). `scoreAgentUsefulness`'s own
+// `countDir()` had the identical empty-dir gap `hasAnyFile` above closed for
+// `scoreTestCoverage` on 2026-10-25, but was never ported here: it counted
+// raw top-level directory ENTRIES, so `mkdir -p src/agents/a src/agents/b`
+// with zero files inside still counted as "2 agents" worth of credit. Counts
+// each top-level entry as real only if it's a file, or a directory that
+// contains at least one real file somewhere within it (bounded depth) — a
+// flat `src/agents/foo.ts` still counts as 1, and an agent organized as a
+// subdirectory of several files still counts as 1 (not one per file), so a
+// real multi-file agent/skill/command is scored identically to before.
+function countRealEntries(dir: string, sub: string, maxDepth = 4): number {
+  if (!dirExists(dir, sub)) return 0;
+  const target = join(dir, sub);
+  let entries: string[];
+  try {
+    entries = readdirSync(target);
+  } catch {
+    return 0;
+  }
+  let count = 0;
+  for (const name of entries) {
+    if (name.startsWith('.')) continue;
+    const full = join(target, name);
+    let isDir: boolean;
+    try {
+      isDir = statSync(full).isDirectory();
+    } catch {
+      continue;
+    }
+    if (!isDir) {
+      count++;
+      continue;
+    }
+    if (hasAnyFileAt(full, Math.max(0, maxDepth - 1))) count++;
+  }
+  return count;
 }
 
 // --- dimension scorers (pure-ish — they read disk but no exec) -------------
@@ -158,9 +193,9 @@ function scoreRepoUnderstanding(dir: string, manifest: any): DimensionScore {
 function scoreAgentUsefulness(dir: string): DimensionScore {
   const signals: string[] = [];
   let s = 0;
-  const agents = countDir(dir, 'src/agents');
-  const skills = countDir(dir, '.claude/skills');
-  const commands = countDir(dir, '.claude/commands');
+  const agents = countRealEntries(dir, 'src/agents');
+  const skills = countRealEntries(dir, '.claude/skills');
+  const commands = countRealEntries(dir, '.claude/commands');
   if (agents > 0) {
     s += Math.min(40, agents * 10);
     signals.push(`${agents} agent(s) in src/agents/`);
