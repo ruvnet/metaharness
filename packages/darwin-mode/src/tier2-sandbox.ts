@@ -45,6 +45,30 @@ import type { HarnessVariant, RunTrace } from './types.js';
 
 const execFileAsync = promisify(execFile);
 const DISQUALIFIED_EXIT_CODE = 99;
+/**
+ * `execFileAsync` below is called with `killSignal: TIER2_KILL_SIGNAL`, so
+ * (unlike `sandbox.ts`/`llm-agent-sandbox.ts`, which rely on Node's default
+ * SIGTERM) a real wall-clock timeout here surfaces as `signal === 'SIGKILL'`.
+ * Kept as one named constant — not a literal repeated at both the spawn call
+ * and the error classifier below — specifically so a future edit to the kill
+ * signal cannot silently desync the two the way the 2026-12-11 OS-isolation
+ * rewrite (#577) desynced `timedOut` detection from this file entirely
+ * (fixed 2026-12-07 #563, silently dropped by that rewrite, re-fixed here).
+ */
+const TIER2_KILL_SIGNAL = 'SIGKILL';
+
+/**
+ * Classify a `execFileAsync` rejection as a real wall-clock timeout or not.
+ * Pure and dependency-free on purpose: it needs no child process, no OS
+ * network sandbox (bubblewrap/sandbox-exec) and no isolated driver, so it
+ * stays testable — and therefore keeps failing loudly on a regression — in
+ * every environment, including CI/sandboxes where `probeOsIsolation()` can
+ * never succeed and the full `spawnIsolatedDriver` e2e paths are skipped.
+ */
+export function timedOutFromSpawnError(e: unknown): boolean {
+  const err = e as (NodeJS.ErrnoException & { killed?: boolean; signal?: string }) | null | undefined;
+  return !!err && err.killed === true && err.signal === TIER2_KILL_SIGNAL;
+}
 
 /**
  * Resolve the compiled driver. From `dist/tier2-sandbox.js` the sibling
@@ -129,7 +153,7 @@ export function tier2IsolationSupport(
 export type IsolatedDriverResult =
   | { kind: 'ok'; out: DriverOut }
   | { kind: 'refused'; reason: string }
-  | { kind: 'error'; reason: string };
+  | { kind: 'error'; reason: string; timedOut: boolean };
 
 /**
  * Spawn the Tier-2 driver for `variantDir` in the isolated child process. This
@@ -168,7 +192,7 @@ export async function spawnIsolatedDriver(
     driverSrc = realpathSync(DRIVER);
     nodePath = realpathSync(process.execPath);
   } catch {
-    return { kind: 'error', reason: 'variant directory unresolvable' };
+    return { kind: 'error', reason: 'variant directory unresolvable', timedOut: false };
   }
   // A comma would split an --allow-fs-read list on some Node versions.
   if (dir.includes(',') || driverSrc.includes(',')) {
@@ -184,7 +208,7 @@ export async function spawnIsolatedDriver(
     try {
       scratchReal = realpathSync(scratch);
     } catch {
-      return { kind: 'error', reason: 'scratch directory unresolvable' };
+      return { kind: 'error', reason: 'scratch directory unresolvable', timedOut: false };
     }
     const driver = joinPath(scratchReal, 'tier2-driver.mjs');
     if (driver.includes(',')) return { kind: 'refused', reason: 'isolation unavailable: path contains a comma' };
@@ -211,7 +235,7 @@ export async function spawnIsolatedDriver(
     try {
       const { stdout } = await execFileAsync(command, args, {
         timeout: opts.timeoutMs ?? 10_000,
-        killSignal: 'SIGKILL',
+        killSignal: TIER2_KILL_SIGNAL,
         env: opts.env ?? {},
         cwd: dir,
         maxBuffer: 1 << 20,
@@ -221,13 +245,17 @@ export async function spawnIsolatedDriver(
       // sandbox did not hold and the result cannot be trusted.
       if (canary.hits() > 0) return { kind: 'refused', reason: 'isolation unavailable: network canary was reached' };
       const line = stdout.split('\n').reverse().find((l) => l.startsWith(nonce));
-      if (!line) return { kind: 'error', reason: 'driver produced no result' };
+      if (!line) return { kind: 'error', reason: 'driver produced no result', timedOut: false };
       const out = JSON.parse(line.slice(nonce.length)) as DriverOut;
       if (out.refused) return { kind: 'refused', reason: out.reason ?? 'isolation unavailable' };
       return { kind: 'ok', out };
     } catch (e) {
       if (canary.hits() > 0) return { kind: 'refused', reason: 'isolation unavailable: network canary was reached' };
-      return { kind: 'error', reason: `child error: ${(e as Error).message}`.slice(0, 200) };
+      return {
+        kind: 'error',
+        reason: `child error: ${(e as Error).message}`.slice(0, 200),
+        timedOut: timedOutFromSpawnError(e),
+      };
     }
   } finally {
     await canary.close();
@@ -292,6 +320,11 @@ export async function runVariantTaskAgent(
   const out: DriverOut = res.kind === 'ok'
     ? res.out
     : { solved: false, attemptsUsed: 0, durationMs: 0, log: res.reason };
+  // The real signal, not a hardcoded `false`: a genuine wall-clock timeout of
+  // a mutated variant must be distinguishable from any other child-process
+  // failure (OOM, isolation refusal, malformed output) for the 4 downstream
+  // consumers that branch on it (evolve.ts, mutator.ts, phenotype.ts, scorer.ts).
+  const timedOut = res.kind === 'error' && res.timedOut;
   const blocked = false;
   const startedAt = '1970-01-01T00:00:00.000Z';
   return {
@@ -303,7 +336,7 @@ export async function runVariantTaskAgent(
     stdout: out.log,
     stderr: out.solved ? '' : `task ${task.id} unsolved (${out.attemptsUsed} attempts)`,
     durationMs: out.durationMs,
-    timedOut: false,
+    timedOut,
     blockedActions: blocked ? ['tier2 child blocked'] : [],
   };
 }
