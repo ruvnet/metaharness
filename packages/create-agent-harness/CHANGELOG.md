@@ -1,3 +1,7 @@
+# 0.4.28 — 2026-12-22
+
+`metaharness <name> --from-existing <dir> --yes` now performs the eject; it used to detect the project, exit 0 and write nothing. Without `--yes` it prints the plan. Binary files and executable bits survive the copy, `mcp__claude-flow__*` tool names follow the renamed server, and local-only settings and symbolic links are skipped.
+
 # 0.4.27 — 2026-12-11
 
 Pin `@metaharness/darwin` to `0.16.1` (was `0.13.1`). `0.13.0`–`0.16.0` let Tier-2 (`sandboxMode: agent`) variants open network connections; `0.16.1` runs the Tier-2 child under an OS network sandbox (bubblewrap on Linux, `sandbox-exec` on macOS) and refuses where it cannot be verified (Windows, Linux without `bwrap`). The jump also brings the darwin changes of `0.14.0`–`0.16.0`; the `metaharness-darwin` bin and its CLI are unchanged. No API changes in `metaharness`.

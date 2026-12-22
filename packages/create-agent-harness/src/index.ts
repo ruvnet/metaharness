@@ -1176,9 +1176,14 @@ export async function main(argv: string[]): Promise<number> {
     if (d.found) {
       console.log(`Detected ruflo project at ${root}`);
       console.log(`Signals: ${d.signals.join(', ')}`);
-      console.log('Eject mode will lift agents/skills/commands into a renamed harness.');
-      console.log('(Full eject pipeline lands in iter 5.)');
-      return 0;
+      const { runEject } = await import('./eject.js');
+      return runEject({
+        source: root,
+        name: args.name,
+        targetDir: args.target,
+        apply: args.yes === true,
+        generatorVersion: '0.1.0',
+      });
     } else {
       console.log(`No ruflo project detected at ${root}`);
       console.log(`Signals seen: ${d.signals.length === 0 ? 'none' : d.signals.join(', ')}`);
@@ -1203,7 +1208,7 @@ export async function main(argv: string[]): Promise<number> {
     console.log('       npx metaharness turn-credit <process|report>   (ADR-248 offline recursive turn-level credit from recorded trajectories)');
     console.log('       npx metaharness avo <trusted-key|gate-build|gate-submit>  (ADR-271 flywheel-gate receipts from an AVO run summary)');
     console.log('       npx metaharness proxy <install|status|start|stop|enable|disable|path|login|logout>  (optional signed Cognitum Meta-Proxy sidecar)');
-    console.log('       npx metaharness --from-existing [./path]');
+    console.log('       npx metaharness <name> --from-existing <dir> [--target <path>] [--yes]');
     console.log('       npx metaharness --wizard          (iter 100 — interactive picker)');
     console.log('       npx metaharness --list            (browse all templates)');
     console.log('');
