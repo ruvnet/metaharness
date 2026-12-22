@@ -21,10 +21,39 @@ import {
   runVariantTaskAgent,
   spawnIsolatedDriver,
   tier2IsolationSupport,
+  timedOutFromSpawnError,
   DEFAULT_AGENT_TASKS,
 } from '../../src/tier2-sandbox.js';
 import { FILE_BY_SURFACE, inspectVariant } from '../../src/safety.js';
 import { probeOsIsolation } from '../../src/tier2-os-isolation.js';
+
+// Unconditional (no `describe.skipIf`): the real SIGKILL-timeout behavior
+// below is only reachable end-to-end when the host can establish the OS
+// network sandbox (bubblewrap/sandbox-exec) — see the gated suite further
+// down — but the classifier itself needs neither a child process nor OS
+// isolation. Keeping its coverage here means a future rewrite that breaks
+// `timedOut` detection fails in EVERY environment (incl. one with no
+// bubblewrap, like a cloud sandbox), not only in CI hosts where isolation is
+// available. This is exactly the gap that let the 2026-12-07 fix (#563) get
+// silently reverted by the 2026-12-11 OS-isolation rewrite (#577): the only
+// regression tests for it lived inside the isolation-gated suite.
+describe('timedOutFromSpawnError (pure, environment-independent)', () => {
+  it('classifies a real SIGKILL-by-timeout error as timedOut', () => {
+    expect(timedOutFromSpawnError({ killed: true, signal: 'SIGKILL' })).toBe(true);
+  });
+  it('does not classify a SIGTERM kill as a Tier-2 timeout (wrong signal for this sandbox)', () => {
+    expect(timedOutFromSpawnError({ killed: true, signal: 'SIGTERM' })).toBe(false);
+  });
+  it('does not classify a non-killed error as a timeout', () => {
+    expect(timedOutFromSpawnError({ killed: false, signal: 'SIGKILL' })).toBe(false);
+    expect(timedOutFromSpawnError(new Error('ENOENT'))).toBe(false);
+  });
+  it('is safe on null/undefined/non-object input', () => {
+    expect(timedOutFromSpawnError(null)).toBe(false);
+    expect(timedOutFromSpawnError(undefined)).toBe(false);
+    expect(timedOutFromSpawnError('plain string')).toBe(false);
+  });
+});
 
 const execFileAsync = promisify(execFile);
 const support = tier2IsolationSupport();
@@ -137,20 +166,29 @@ export function createPlan() { return reached ? [{ kind: 'verify' }] : []; }\n`,
     if (res.kind === 'ok') expect(res.out.solved).toBe(false);
   });
 
-  it('a runaway variant is killed by the timeout', async () => {
+  it('a runaway variant is killed by the timeout, and the result says so', async () => {
     await writeVariant({ 'planner.ts': `export function createPlan() { for (;;) {} }\n` });
     const t0 = Date.now();
     const res = await spawnIsolatedDriver(variantDir, TASK, { timeoutMs: 1_500 });
     expect(res.kind).toBe('error');
     expect(Date.now() - t0).toBeLessThan(10_000);
+    // Non-vacuous: a real SIGKILL-by-wall-clock-timeout must be distinguishable
+    // from any other child-process failure (OOM, crash, isolation violation).
+    // Regression history: fixed 2026-12-07 (#563), silently dropped by the
+    // 2026-12-11 OS-isolation rewrite (#577) which removed this assertion
+    // along with the source fix; re-fixed and re-asserted 2026-12-22.
+    if (res.kind === 'error') expect(res.timedOut).toBe(true);
   });
 
-  it('a memory-hungry variant dies at the heap cap instead of exhausting the host', async () => {
+  it('a memory-hungry variant dies at the heap cap instead of exhausting the host, and is NOT reported as a timeout', async () => {
     await writeVariant({
       'planner.ts': `export function createPlan() { const a: number[][] = []; for (;;) a.push(new Array(1e6).fill(1)); }\n`,
     });
     const res = await spawnIsolatedDriver(variantDir, TASK, { timeoutMs: 30_000, maxOldSpaceMb: 64 });
     expect(res.kind).toBe('error');
+    // An OOM kill is a different failure mode from a wall-clock timeout — must
+    // not be misclassified as `timedOut: true` just because it is also an 'error'.
+    if (res.kind === 'error') expect(res.timedOut).toBe(false);
   }, 40_000);
 
   it('the driver refuses to import a variant when started without the permission model', async () => {
