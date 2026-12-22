@@ -16,8 +16,27 @@
 //
 // Verdict + exit code:
 //   - 'ready'      (0) — publish_readiness >= 0.75 && risk_score < 0.35
+//                        && mcp_surface is not 'remote'/'local_permissive'
 //   - 'needs-work' (1) — somewhere in between
 //   - 'blocked'    (2) — risk_score >= 0.7
+//
+// Dream Cycle 2026-12-05 (generator-genome): `risk_score` is a weighted blend
+// (genome-scorers.ts's 0..1 `scoreMcpRisk().numeric` carries only a 0.3
+// weight here), so its worst reachable value — 'remote' (0.6), the single
+// riskiest MCP surface this scorer classifies, real for the `mcp-server-harness`
+// archetype — can contribute at most 0.3*0.6=0.18 to `risk`, structurally
+// below the 0.35 'ready' cutoff by itself. A repo with solid build/test/CI
+// signals and a fully-exposed remote MCP surface therefore verdicts 'ready'
+// (exit 0) exactly like one with no MCP exposure at all — the same
+// composite-masks-an-unsafe-signal failure mode `score.ts`'s `buildScorecard`
+// was hard-capped for on 2026-09-20 (#336/#337: "never let the composite mask
+// a High MCP risk"), left unfixed in this sibling command's own, separate
+// verdict gate. Escalating out of 'ready' (never fabricating a harsher
+// 'blocked' that risk_score alone doesn't warrant) when mcp_surface is
+// 'remote' or 'local_permissive' mirrors that precedent exactly.
+// `local_permissive` is currently unreachable (recommendPlan() always
+// returns the hardcoded `SAFE` policy — disclosed 2026-09-15 #314, still
+// open) but is included for defense-in-depth once that sibling gap closes.
 
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
@@ -80,12 +99,16 @@ export function buildGenomeReport(dir: string, generatedAt: string = new Date().
     test_confidence: round2(testConf),
     publish_readiness: round2(publish),
   };
+  // Never let the composite `risk_score` mask the worst reachable MCP
+  // exposure — see the Verdict + exit code note above (mirrors score.ts's
+  // 2026-09-20 mcpRisk grade-cap, #336/#337).
+  const mcpTooRiskyForReady = mcp.surface === 'remote' || mcp.surface === 'local_permissive';
   let verdict: 'ready' | 'needs-work' | 'blocked';
   let exitCode: 0 | 1 | 2;
   if (risk >= 0.7) {
     verdict = 'blocked';
     exitCode = 2;
-  } else if (publish >= 0.75 && risk < 0.35) {
+  } else if (publish >= 0.75 && risk < 0.35 && !mcpTooRiskyForReady) {
     verdict = 'ready';
     exitCode = 0;
   } else {
