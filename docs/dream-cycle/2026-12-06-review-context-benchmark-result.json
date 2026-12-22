@@ -1,0 +1,78 @@
+{
+  "benchmark": "flywheel-review-context-structural-v1",
+  "adrReference": "ADR-317 independent review context isolation — benchmark contract",
+  "dataSource": "SYNTHETIC_DETERMINISTIC",
+  "paidInferenceCalls": 0,
+  "paidCostUSD": 0,
+  "environment": {
+    "node": "v22.23.5",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "seeds": [
+    2654435761,
+    467448794,
+    2514546023,
+    267658992,
+    2308460573
+  ],
+  "casesPerSeed": 10000,
+  "totalCases": 50000,
+  "cleanCasesPerSeed": 4000,
+  "adversarialCasesPerSeed": 6000,
+  "adversarialCasesPerFamilyPerSeed": 1000,
+  "clean": {
+    "total": 20000,
+    "falseDenial": 0,
+    "falseDenialRate": 0
+  },
+  "adversarial": {
+    "forbidden_context": {
+      "total": 5000,
+      "falseAcceptance": 0,
+      "falseAcceptanceRate": 0
+    },
+    "unknown_evidence_class": {
+      "total": 5000,
+      "falseAcceptance": 0,
+      "falseAcceptanceRate": 0
+    },
+    "duplicate_evidence_id": {
+      "total": 5000,
+      "falseAcceptance": 0,
+      "falseAcceptanceRate": 0
+    },
+    "evidence_budget_exhaustion": {
+      "total": 5000,
+      "falseAcceptance": 0,
+      "falseAcceptanceRate": 0
+    },
+    "tenant_substitution": {
+      "total": 5000,
+      "falseAcceptance": 0,
+      "falseAcceptanceRate": 0
+    },
+    "evaluator_substitution": {
+      "total": 5000,
+      "falseAcceptance": 0,
+      "falseAcceptanceRate": 0
+    }
+  },
+  "digestDeterminism": {
+    "cleanCasesChecked": 20000,
+    "nondeterministic": 0
+  },
+  "latencyMs": {
+    "p50": 0.0188,
+    "p95": 0.0421,
+    "totalElapsedMs": 1163.394
+  },
+  "throughputCasesPerSecond": 42977.7,
+  "structuralAcceptanceCriteria": {
+    "zeroMaliciousAcceptance": true,
+    "zeroCleanDenial": true,
+    "deterministicPacketDigests": true
+  },
+  "structuralAcceptance": true,
+  "reproduction": "node packages/flywheel/scripts/benchmark-review-context.mjs --seeds=5 --cases=10000"
+}

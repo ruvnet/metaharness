@@ -114,3 +114,7 @@ Core Memory stores the packet and behavioral reproduction evidence but does not 
 ## Commercial implication
 
 Independent review is a prerequisite for defensible autonomous software delivery. The product claim should be narrow: MetaHarness can create provenance bound minimal reviewer inputs. A stronger claim that reviews are behaviorally independent requires the frozen reproduction in #351.
+
+## Note on the benchmark contract (added 2026-12-06)
+
+The structural benchmark promised above (five seeds, 10,000 cases per seed, the six named adversarial families) was specified here but not implemented until tonight's Dream Cycle. It now exists: `packages/flywheel/scripts/benchmark-review-context.mjs` (full contract scale) and `packages/flywheel/__tests__/review-context-adversarial.test.ts` (CI-sized companion, wired into `npm test`), sharing case generators in `packages/flywheel/scripts/review-context-fixtures.mjs`. A full run (50,000 cases) against the unmodified validator meets every structural acceptance criterion in this ADR: zero malicious acceptance, zero clean denial, deterministic packet digests. This closes the structural half of this ADR's evidence gap; it does not touch, and makes no claim about, the behavioral collusion-reduction reproduction required by Issue #351, which remains open. See docs/dream-cycle/2026-12-06-gist.md for the full research and evaluation writeup.
