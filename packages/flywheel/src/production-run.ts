@@ -3,6 +3,8 @@ import { gateFingerprint, meetsPromotionRule } from './gate.js';
 import { canon, verifyReceipt } from './receipts.js';
 import { createProductionManifest, createProductionPromotionRule, evidenceDigest, validProductionScoreDomain } from './production-gate.js';
 import type { ProductionEvidence } from './production-gate.js';
+import { verifyIndependentReviewPacket } from './review-context.js';
+import type { ReviewPacketExpectation } from './review-context.js';
 import type { FlywheelConfig, FlywheelResult } from './run.js';
 import type { BudgetSnapshot } from './budget.js';
 import type { CandidateMutation, LineageCommit, Policy, ReplayBundle, ResumeState, Score, Suite } from './types.js';
@@ -135,6 +137,7 @@ export async function runProductionFlywheel(cfg: FlywheelConfig): Promise<Flywhe
     let approved = false, winnerAnchor: number | null = null;
     let independent: ProductionEvidence | undefined;
     let winnerAnchorEvaluation: Score | undefined;
+    let reviewVerdict: { ok: boolean; reason: string } | undefined;
     let reasons = ['independent_evidence_unavailable'];
     if (winner && !stopped) {
       try {
@@ -150,6 +153,24 @@ export async function runProductionFlywheel(cfg: FlywheelConfig): Promise<Flywhe
         const anchorSurvives = rootAnchor === null || (winnerAnchor !== null && winnerAnchor >= rootAnchor);
         approved = decision.promote && anchorSurvives && !winnerAnchorEvaluation?.regressed;
         reasons = [...new Set([...decision.reasons, ...(!anchorSurvives ? ['anchor_regressed'] : []), ...(winnerAnchorEvaluation?.regressed ? ['anchor_safety_regressed'] : [])])];
+        // ADR-317: an independent reviewer, if configured, is consulted only once every other clause
+        // already says promote (never spend a reviewer on a candidate that would be rejected anyway).
+        // A missing/invalid packet can only ever flip `approved` to false — it never authorizes a
+        // promotion the gate above declined (the ADR's own stated boundary: the packet does not
+        // authorize promotion). Unset `reviewGate` ⇒ this block never runs ⇒ byte-identical to before.
+        if (approved && cfg.reviewGate) {
+          const expected: ReviewPacketExpectation = {
+            tenantDigest: evidenceDigest(family), candidateDigest: evidenceDigest(winner.policy),
+            taskDigest: manifest.suites[gen - 1]!.digest, policyDigest: fingerprint, evaluatorDigest: manifest.evaluator.sourceDigest,
+            role: 'release',
+          };
+          const verdict = await Promise.resolve()
+            .then(() => cfg.reviewGate!({ ...expected, generation: gen }))
+            .then((raw) => verifyIndependentReviewPacket(raw, expected))
+            .catch((error: unknown) => ({ ok: false, reason: error instanceof Error ? error.message : 'review gate threw' }));
+          reviewVerdict = verdict;
+          if (!verdict.ok) { approved = false; reasons = [...new Set([...reasons, `independent_review_invalid:${verdict.reason}`])]; }
+        }
       } catch (error) {
         if (!budgetExceeded(error)) throw error;
         stopped = true; reasons = ['hard_budget_exhausted'];
@@ -166,6 +187,7 @@ export async function runProductionFlywheel(cfg: FlywheelConfig): Promise<Flywhe
         policyDigest: evidenceDigest(c.policy), baselinePolicyDigest: evidenceDigest(policy),
         ...(c === winner && independent ? { productionEvidence: independent } : {}),
         ...(c === winner && winnerAnchorEvaluation ? { anchorEvaluation: winnerAnchorEvaluation } : {}),
+        ...(c === winner && reviewVerdict ? { reviewVerdict } : {}),
       };
       const commit: LineageCommit = { ...fields, receipt: signer.sign({ kind: 'candidate', gateFingerprint: fingerprint, ...fields, target: c.target }) };
       await store.append(commit); all.push(commit);

@@ -5,7 +5,7 @@
 // gates, receipts, and promotion lineage — never a host, model, or benchmark. Plug in your own proposer,
 // evaluator, gate, holdouts, and cost/security rules; get the same auditable, replayable improvement loop.
 export { runFlywheelGenerations } from './run.js';
-export type { FlywheelConfig, FlywheelResult } from './run.js';
+export type { FlywheelConfig, FlywheelResult, ReviewGateContext } from './run.js';
 
 export { meetsPromotionRule, gateFingerprint } from './gate.js';
 export { sequentialEvidence, withSequentialEvidence } from './sequential.js';

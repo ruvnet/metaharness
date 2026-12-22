@@ -153,6 +153,9 @@ export interface LineageCommit {
   baselinePolicyDigest?: string;
   baselineScore?: Score;
   candidateScore?: Score;
+  /** ADR-317 — the independent-reviewer verdict a `reviewGate` hook returned for this candidate, if
+   *  one was configured. Absent when no `reviewGate` was set (byte-identical to pre-ADR-317 runs). */
+  reviewVerdict?: { ok: boolean; reason: string };
 }
 
 export interface LineageStore {
