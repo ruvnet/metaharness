@@ -1,4 +1,4 @@
-# Unreleased
+# 0.4.28 — 2026-12-22
 
 `metaharness <name> --from-existing <dir> --yes` now performs the eject; it used to detect the project, exit 0 and write nothing. Without `--yes` it prints the plan. Binary files and executable bits survive the copy, `mcp__claude-flow__*` tool names follow the renamed server, and local-only settings and symbolic links are skipped.
 
