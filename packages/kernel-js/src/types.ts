@@ -35,6 +35,11 @@ export interface HarnessSpec {
   mcpServers?: McpServerSpec[];
   tools?: ToolSpec[];
   agents?: AgentSpec[];
+  /**
+   * Lifecycle hooks (ADR-246 §2.2 contract). Host adapters must project this
+   * array per host or emit an explicit documented no-op — never silently drop
+   * it. Dream Cycle 2026-12-19: 8/10 adapters did neither until tonight.
+   */
   hooks?: HookSpec[];
   permissions?: { allow?: string[]; deny?: string[] };
   statusLine?: string;

@@ -72,6 +72,12 @@ export function agentsMarkdown(spec: HarnessSpec): string {
       `block that is **not projected** on this host (documented no-op — ` +
       `kernel-js \`HarnessSpec.autonomous\` must never be silently dropped).\n`
     : '';
+  const hooksNote = spec.hooks && spec.hooks.length > 0
+    ? `\n## Hooks (ADR-246 §2.2)\n\nPi has no first-class lifecycle-hook ` +
+      `surface. This harness spec declares \`hooks\` entries that are ` +
+      `**not projected** on this host (documented no-op — kernel-js ` +
+      `\`HarnessSpec.hooks\` must never be silently dropped).\n`
+    : '';
   return `# ${spec.name}
 
 ${spec.description ?? ''}
@@ -79,7 +85,7 @@ ${spec.description ?? ''}
 ## Agents
 
 ${(spec.agents ?? []).map(a => `### ${a.name}\n\n${a.systemPrompt ?? ''}`).join('\n\n')}
-${autonomousNote}`;
+${autonomousNote}${hooksNote}`;
 }
 
 /**

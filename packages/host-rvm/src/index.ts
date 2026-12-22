@@ -290,6 +290,15 @@ export function installScript(spec: HarnessSpec): string {
           '# never be silently dropped).',
         ]
       : []),
+    ...(spec.hooks && spec.hooks.length > 0
+      ? [
+          '',
+          '# Hooks (ADR-246 §2.2): RVM has no first-class lifecycle-hook',
+          '# surface. This harness spec declares hooks entries that are NOT projected',
+          '# on this host (documented no-op -- kernel-js HarnessSpec.hooks must',
+          '# never be silently dropped).',
+        ]
+      : []),
   ].join('\n') + '\n';
 }
 

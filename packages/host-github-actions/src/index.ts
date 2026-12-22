@@ -336,6 +336,18 @@ export function installRunbook(spec: HarnessSpec): string {
             : []),
         ]
       : []),
+    ...(spec.hooks && spec.hooks.length > 0
+      ? [
+          '',
+          '## Hooks (ADR-246 §2.2)',
+          '',
+          'GitHub Actions workflow steps have no first-class lifecycle-hook ' +
+            'surface distinct from job steps themselves. This harness spec ' +
+            'declares `hooks` entries that are **not projected** on this host ' +
+            '(documented no-op — kernel-js `HarnessSpec.hooks` must never be ' +
+            'silently dropped).',
+        ]
+      : []),
   ].join('\n') + '\n';
 }
 

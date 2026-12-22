@@ -124,6 +124,18 @@ export function installRunbook(spec: HarnessSpec): string {
             'be silently dropped).',
         ]
       : []),
+    ...(spec.hooks && spec.hooks.length > 0
+      ? [
+          '',
+          '## Hooks (ADR-246 §2.2)',
+          '',
+          'VSCode Copilot Chat has no first-class lifecycle-hook surface (the ' +
+            'hooks subsystem maps to MCP tool calls at best — see "Known ' +
+            'quirks" above). This harness spec declares `hooks` entries that ' +
+            'are **not projected** on this host (documented no-op — kernel-js ' +
+            '`HarnessSpec.hooks` must never be silently dropped).',
+        ]
+      : []),
   ].join('\n') + '\n';
 }
 
