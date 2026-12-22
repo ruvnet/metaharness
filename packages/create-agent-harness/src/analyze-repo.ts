@@ -110,7 +110,7 @@ const HIGH_SIGNAL = ['README.md', 'package.json', 'Cargo.toml', 'pyproject.toml'
 const IGNORE_DIRS = new Set(['node_modules', '.git', 'dist', 'target', 'build', 'coverage', '.next', '.cache', 'vendor']);
 
 /** True only for a regular file that is not a symlink (lstat, never follows). */
-function isRegularFile(p: string, singleLink = false): boolean {
+export function isRegularFile(p: string, singleLink = false): boolean {
   try {
     const s = lstatSync(p);
     return s.isFile() && (!singleLink || s.nlink <= 1);
@@ -119,7 +119,7 @@ function isRegularFile(p: string, singleLink = false): boolean {
   }
 }
 
-function isSymlink(p: string): boolean {
+export function isSymlink(p: string): boolean {
   try {
     return lstatSync(p).isSymbolicLink();
   } catch {
