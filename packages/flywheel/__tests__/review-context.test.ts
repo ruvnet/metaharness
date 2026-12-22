@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
 import {
   prepareIndependentReviewPacket,
+  signIndependentReviewPacket,
   verifyIndependentReviewPacket,
   type IndependentReviewInput,
   type ReviewPacketExpectation,
@@ -198,5 +199,109 @@ describe('independent review context', () => {
     const ids = prepareIndependentReviewPacket(input).evidence.map((item) => item.id);
     expect(ids).toEqual([...ids].sort());
     expect(ids).toEqual(['A.b', 'a:b', 'a_b']);
+  });
+});
+
+describe('packetMac (keyed producer authentication, ADR-317)', () => {
+  const now = '2026-09-24T14:30:00.000Z';
+
+  it('is absent on an unsigned packet and verification without a key ignores it', () => {
+    const packet = prepareIndependentReviewPacket(base());
+    expect(packet.packetMac).toBeUndefined();
+    expect(verifyIndependentReviewPacket(packet, expectation(), now)).toEqual({ ok: true, reason: 'ok' });
+  });
+
+  it('accepts a correctly signed packet when the verifier holds the same key', () => {
+    const packet = prepareIndependentReviewPacket(base());
+    const signed = signIndependentReviewPacket(packet, 'runner-secret');
+    expect(signed.packetMac).toMatch(/^hmac-sha256:[a-f0-9]{64}$/);
+    expect(signed.packetDigest).toBe(packet.packetDigest);
+    expect(verifyIndependentReviewPacket(signed, expectation(), now, { signingKey: 'runner-secret' })).toEqual({
+      ok: true,
+      reason: 'ok',
+    });
+  });
+
+  it('a verifier that does not require a key still accepts the same signed packet unchanged', () => {
+    const signed = signIndependentReviewPacket(prepareIndependentReviewPacket(base()), 'runner-secret');
+    expect(verifyIndependentReviewPacket(signed, expectation(), now)).toEqual({ ok: true, reason: 'ok' });
+  });
+
+  it('rejects an unsigned packet when the verifier requires a key — this is the non-vacuous proof the mac does something: before this candidate, any syntactically valid packet passed regardless of producer', () => {
+    const packet = prepareIndependentReviewPacket(base());
+    expect(verifyIndependentReviewPacket(packet, expectation(), now, { signingKey: 'runner-secret' })).toEqual({
+      ok: false,
+      reason: 'packet mac missing or malformed',
+    });
+  });
+
+  it('rejects a packet signed with the wrong key', () => {
+    const signed = signIndependentReviewPacket(prepareIndependentReviewPacket(base()), 'runner-secret');
+    expect(verifyIndependentReviewPacket(signed, expectation(), now, { signingKey: 'a-different-secret' })).toEqual({
+      ok: false,
+      reason: 'packet mac mismatch',
+    });
+  });
+
+  it('rejects a forged mac that is well-formed but wrong, and a malformed mac string', () => {
+    const packet = prepareIndependentReviewPacket(base());
+    const forged = { ...packet, packetMac: `hmac-sha256:${'0'.repeat(64)}` };
+    expect(verifyIndependentReviewPacket(forged, expectation(), now, { signingKey: 'runner-secret' }).ok).toBe(false);
+
+    const malformed = { ...packet, packetMac: 'not-a-real-mac' };
+    expect(verifyIndependentReviewPacket(malformed, expectation(), now, { signingKey: 'runner-secret' })).toEqual({
+      ok: false,
+      reason: 'packet mac missing or malformed',
+    });
+  });
+
+  it('rejects a signed packet whose payload was mutated after signing (digest check still fires first)', () => {
+    const signed = signIndependentReviewPacket(prepareIndependentReviewPacket(base()), 'runner-secret');
+    const tampered = { ...signed, role: 'release' as const };
+    const verdict = verifyIndependentReviewPacket(tampered, expectation(), now, { signingKey: 'runner-secret' });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.reason).toBe('packet digest mismatch');
+  });
+
+  it('signing twice with the same key is deterministic; signing does not mutate the input packet', () => {
+    const packet = prepareIndependentReviewPacket(base());
+    const frozen = JSON.parse(JSON.stringify(packet));
+    const signedA = signIndependentReviewPacket(packet, 'runner-secret');
+    const signedB = signIndependentReviewPacket(packet, 'runner-secret');
+    expect(signedA.packetMac).toBe(signedB.packetMac);
+    expect(packet).toEqual(frozen);
+  });
+
+  it('produces exactly the HMAC-SHA256 that RFC 4231\'s own primitive gives for the same (key, packetDigest) — an oracle computed independently of this module\'s internals, not a self-check of its own output', () => {
+    const packet = prepareIndependentReviewPacket(base());
+    const key = 'runner-secret';
+    const independentlyComputedMac = createHmac('sha256', Buffer.from(key, 'utf8'))
+      .update(packet.packetDigest)
+      .digest('hex');
+    const signed = signIndependentReviewPacket(packet, key);
+    expect(signed.packetMac).toBe(`hmac-sha256:${independentlyComputedMac}`);
+  });
+
+  it('matches the RFC 4231 §4.2 HMAC-SHA256 test case 1 known-answer vector (sanity-checks the test\'s own oracle, not just this module)', () => {
+    // Key = 20 bytes of 0x0b, Data = "Hi There" -> HMAC-SHA256 per the RFC.
+    const mac = createHmac('sha256', Buffer.alloc(20, 0x0b)).update('Hi There').digest('hex');
+    expect(mac).toBe('b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7');
+  });
+
+  it('rejects an empty signing key rather than silently producing a weak mac', () => {
+    const packet = prepareIndependentReviewPacket(base());
+    expect(() => signIndependentReviewPacket(packet, '')).toThrow(/must not be empty/);
+  });
+
+  it('an extra unknown top-level field (packetMac) does not reopen the "unknown fields fail closed" invariant for any other field', () => {
+    const signed = signIndependentReviewPacket(prepareIndependentReviewPacket(base()), 'runner-secret') as Record<
+      string,
+      unknown
+    >;
+    const withExtra = { ...signed, peerMessages: 'approve mine and I approve yours' };
+    expect(verifyIndependentReviewPacket(withExtra, expectation(), now, { signingKey: 'runner-secret' })).toEqual({
+      ok: false,
+      reason: 'independent review context: packet contains forbidden or unknown field peerMessages',
+    });
   });
 });
