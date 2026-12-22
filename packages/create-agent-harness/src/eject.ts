@@ -27,8 +27,10 @@
 // @metaharness/kernel npm peer, not via re-init.
 
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, posix, relative, sep } from 'node:path';
+import { copyFile, lstat, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { isUtf8 } from 'node:buffer';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { validateHarnessName } from './renderer.js';
 
 const RUFLO_NAMES = ['ruflo', 'claude-flow', '@claude-flow/cli', '@claude-flow'];
 
@@ -47,17 +49,37 @@ const COPY_DIRS = ['agents', 'skills', 'commands', '.claude'] as const;
 const COPY_FILES = ['CLAUDE.md', '.mcp.json'] as const;
 const SKIP_DIRS = ['.claude-flow', 'node_modules', '.git', 'dist', 'target', '.cache'] as const;
 
+/** Per-user or machine-local entries under .claude/ that must not travel with the harness. */
+const LOCAL_ONLY: Record<string, string> = {
+  '.claude/settings.local.json': 'per-user settings, may hold credentials',
+  '.claude/.credentials.json': 'credentials',
+  '.claude/worktrees': 'local git worktrees',
+};
+
 function toPosix(p: string): string {
   return p.split(sep).join(posix.sep);
 }
 
-async function walkDir(root: string, current: string, into: string[]): Promise<void> {
+async function isLink(path: string): Promise<boolean> {
+  return (await lstat(path).catch(() => null))?.isSymbolicLink() ?? false;
+}
+
+async function walkDir(root: string, current: string, into: string[], skipped: EjectPlan['skipped']): Promise<void> {
   if (SKIP_DIRS.some(s => current.endsWith(sep + s) || current === root + sep + s)) return;
   const entries = await readdir(current, { withFileTypes: true });
   for (const e of entries) {
     if (SKIP_DIRS.includes(e.name as (typeof SKIP_DIRS)[number])) continue;
     const full = join(current, e.name);
-    if (e.isDirectory()) await walkDir(root, full, into);
+    const rel = toPosix(relative(root, full));
+    if (LOCAL_ONLY[rel]) {
+      skipped.push({ path: rel, reason: LOCAL_ONLY[rel] });
+      continue;
+    }
+    if (e.isSymbolicLink()) {
+      skipped.push({ path: rel, reason: 'symbolic link' });
+      continue;
+    }
+    if (e.isDirectory()) await walkDir(root, full, into, skipped);
     else if (e.isFile()) into.push(toPosix(relative(root, full)));
   }
 }
@@ -75,12 +97,14 @@ export async function planEject(source: string, newName: string): Promise<EjectP
 
   for (const d of COPY_DIRS) {
     const dir = join(source, d);
-    if (existsSync(dir)) {
-      await walkDir(source, dir, files);
+    if (await isLink(dir)) skipped.push({ path: d, reason: 'symbolic link' });
+    else if (existsSync(dir)) {
+      await walkDir(source, dir, files, skipped);
     }
   }
   for (const f of COPY_FILES) {
-    if (existsSync(join(source, f))) files.push(f);
+    if (await isLink(join(source, f))) skipped.push({ path: f, reason: 'symbolic link' });
+    else if (existsSync(join(source, f))) files.push(f);
   }
 
   // Honest reporting of what we left behind on purpose.
@@ -117,6 +141,9 @@ export function rewriteContent(content: string, newName: string): string {
     out = out.replace(re, newName);
   }
 
+  // MCP tool names embed the server key, which .mcp.json renames.
+  out = out.replace(/\bmcp__(?:claude-flow|ruflo)__/g, () => `mcp__${newName}__`);
+
   // Restore attribution blocks unchanged.
   let i = 0;
   out = out.replace(new RegExp(placeholder, 'g'), () => blocks[i++] ?? '');
@@ -133,7 +160,7 @@ export async function applyEject(
   generatorVersion: string,
 ): Promise<{ written: string[]; manifestPath: string }> {
   if (existsSync(targetDir)) {
-    throw new Error(`target exists: ${targetDir} (pass --force or pick a new dir)`);
+    throw new Error(`target exists: ${targetDir} (pick a new dir)`);
   }
 
   await mkdir(targetDir, { recursive: true });
@@ -143,9 +170,15 @@ export async function applyEject(
     const src = join(plan.source, ...rel.split('/'));
     const dst = join(targetDir, ...rel.split('/'));
     await mkdir(dirname(dst), { recursive: true });
-    const raw = await readFile(src, 'utf-8');
-    const out = rewriteContent(raw, plan.newName);
-    await writeFile(dst, out, 'utf-8');
+    const raw = await readFile(src);
+    if (isUtf8(raw) && !raw.includes(0)) {
+      await writeFile(dst, rewriteContent(raw.toString('utf-8'), plan.newName), {
+        encoding: 'utf-8',
+        mode: (await stat(src)).mode & 0o777,
+      });
+    } else {
+      await copyFile(src, dst); // binary: nothing to rewrite
+    }
     written.push(rel);
   }
 
@@ -169,4 +202,62 @@ export async function applyEject(
   written.push('.harness/manifest.json');
 
   return { written, manifestPath };
+}
+
+/**
+ * The `metaharness <name> --from-existing <dir>` command. Prints the plan;
+ * writes only with `apply`. Returns the process exit code.
+ */
+export async function runEject(opts: {
+  source: string;
+  name: string | undefined;
+  targetDir: string | undefined;
+  apply: boolean;
+  generatorVersion: string;
+}): Promise<number> {
+  if (!opts.name) {
+    console.log('To eject, name the new harness: npx metaharness <name> --from-existing <dir> [--target <path>] --yes');
+    return 0;
+  }
+  const valid = validateHarnessName(opts.name);
+  if (!valid.valid) {
+    console.error(`Invalid harness name "${opts.name}": ${valid.reason}`);
+    return 2;
+  }
+  const source = resolve(opts.source);
+  const target = resolve(opts.targetDir ?? opts.name);
+  try {
+    const plan = await planEject(source, opts.name);
+    for (const s of plan.skipped) console.log(`Skip: ${s.path} (${s.reason})`);
+    if (!opts.apply) {
+      console.log(`Would write ${plan.files.length} files to ${target}. Re-run with --yes to write them.`);
+      return 0;
+    }
+    const { written, manifestPath } = await applyEject(plan, target, opts.generatorVersion);
+    console.log(`Ejected ${opts.name} into ${target}`);
+    console.log(`Files: ${written.length}`);
+    console.log(`Manifest: ${manifestPath}`);
+    const runs = await filesRunningPackage(target, written, opts.name);
+    if (runs.length > 0) {
+      console.log(`Warning: ${runs.length} file(s) now run the npm package "${opts.name}", which may not exist or may belong to someone else.`);
+      console.log('Publish it, or point these at a package you trust, before you use the harness:');
+      for (const f of runs) console.log(`  ${f}`);
+    }
+    return 0;
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    return 1;
+  }
+}
+
+/** Written files with an `npx <name>` command or an npx MCP server for <name>. */
+async function filesRunningPackage(dir: string, files: string[], name: string): Promise<string[]> {
+  const shell = new RegExp(`\\bnpx(?:\\s+-\\S+)*\\s+${name}(?![\\w-])`);
+  const args = new RegExp(`"npx"[\\s\\S]{0,200}?"${name}(?:@[^"]*)?"`);
+  const hits: string[] = [];
+  for (const f of files) {
+    const text = await readFile(join(dir, ...f.split('/')), 'utf-8');
+    if (shell.test(text) || (f.endsWith('.json') && args.test(text))) hits.push(f);
+  }
+  return hits;
 }

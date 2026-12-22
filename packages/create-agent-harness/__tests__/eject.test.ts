@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 
-import { describe, it, expect } from 'vitest';
-import { mkdtemp, writeFile, mkdir, readFile } from 'node:fs/promises';
+import { describe, it, expect, vi } from 'vitest';
+import { existsSync } from 'node:fs';
+import { mkdtemp, writeFile, mkdir, readFile, stat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { main } from '../src/index.js';
 import { planEject, applyEject, rewriteContent } from '../src/eject.js';
 
 describe('rewriteContent', () => {
@@ -99,5 +101,61 @@ describe('applyEject', () => {
     const target = join(root, '..', 'ejected-existing-' + Math.random().toString(36).slice(2));
     await mkdir(target, { recursive: true });
     await expect(applyEject(plan, target, '0.1.0')).rejects.toThrow(/target exists/);
+  });
+});
+
+describe('metaharness <name> --from-existing', () => {
+  async function run(...argv: string[]) {
+    const lines: string[] = [];
+    const log = vi.spyOn(console, 'log').mockImplementation((m) => { lines.push(String(m)); });
+    const err = vi.spyOn(console, 'error').mockImplementation((m) => { lines.push(String(m)); });
+    try {
+      return { code: await main(argv), out: lines.join('\n') };
+    } finally {
+      log.mockRestore();
+      err.mockRestore();
+    }
+  }
+  const fresh = async () => join(await mkdtemp(join(tmpdir(), 'cah-eject-out-')), 'h');
+
+  it('writes the harness with --yes, in the argument form ruflo uses', async () => {
+    const root = await setupRuflo();
+    const target = await fresh();
+    const r = await run('--from-existing', root, '--name', 'my-bot', '--target', target, '--yes');
+    expect(r.code).toBe(0);
+    expect(await readFile(join(target, 'CLAUDE.md'), 'utf-8')).toContain('# my-bot project');
+    expect(r.out).toContain('may belong to someone else');
+    expect(r.out).toContain('.mcp.json');
+  });
+
+  it('only previews without --yes', async () => {
+    const target = await fresh();
+    const r = await run('my-bot', '--from-existing', await setupRuflo(), '--target', target);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('Re-run with --yes');
+    expect(existsSync(target)).toBe(false);
+  });
+
+  it('fails on a bad name and on an existing target', async () => {
+    const root = await setupRuflo();
+    expect((await run('Bad_Name', '--from-existing', root, '--yes')).code).toBe(2);
+    expect((await run('my-bot', '--from-existing', root, '--target', root, '--yes')).code).toBe(1);
+  });
+
+  it('keeps binaries and modes, renames MCP tools, leaves local-only files and links behind', async () => {
+    const root = await setupRuflo();
+    const target = await fresh();
+    const binary = Buffer.from([0x89, 0x50, 0x00, 0xff, 0xfe, 0x72, 0x75]);
+    await writeFile(join(root, '.claude', 'icon.png'), binary);
+    await writeFile(join(root, '.claude', 'hook.sh'), '#!/bin/sh\necho mcp__claude-flow__memory_store\n', { mode: 0o755 });
+    await writeFile(join(root, '.claude', 'settings.local.json'), '{"env":{"TOKEN":"x"}}');
+    if (process.platform !== 'win32') await symlink('/etc/hostname', join(root, '.claude', 'link'));
+    expect((await run('my-bot', '--from-existing', root, '--target', target, '--yes')).code).toBe(0);
+
+    expect((await readFile(join(target, '.claude', 'icon.png'))).equals(binary)).toBe(true);
+    expect(await readFile(join(target, '.claude', 'hook.sh'), 'utf-8')).toContain('mcp__my-bot__memory_store');
+    if (process.platform !== 'win32') expect((await stat(join(target, '.claude', 'hook.sh'))).mode & 0o100).toBe(0o100);
+    expect(existsSync(join(target, '.claude', 'settings.local.json'))).toBe(false);
+    expect(existsSync(join(target, '.claude', 'link'))).toBe(false);
   });
 });

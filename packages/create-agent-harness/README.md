@@ -248,10 +248,11 @@ Other commands: `proxy stop`, `proxy path`, and `proxy logout`.
 If you've been using ruflo and want your own focused harness from it:
 
 ```bash
-npx metaharness --from-existing ./
+npx metaharness my-harness --from-existing ./ --target ../my-harness          # preview
+npx metaharness my-harness --from-existing ./ --target ../my-harness --yes    # write
 ```
 
-Lifts agents/skills/commands, rewrites every `ruflo` / `claude-flow` reference, preserves attribution blocks marked with `<!-- ruflo-attribution-block -->`.
+Lifts agents/skills/commands, `.claude/`, `CLAUDE.md` and `.mcp.json`, rewrites every `ruflo` / `claude-flow` reference, preserves attribution blocks marked with `<!-- ruflo-attribution-block -->`. Memory, `settings.local.json` and symbolic links are left behind. Commands such as `npx ruflo` become `npx my-harness`; eject lists those files, because that npm package is not yours until you publish it.
 
 ## Full walkthrough
 
