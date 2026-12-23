@@ -127,13 +127,27 @@ export function scanMcp(dir: string): ScanReport {
       // 'Bash(*)' push only reaches non-claude-code config shapes mcp-scan doesn't read) — this is
       // defense-in-depth against the config shape itself, not a report of a live generator bug.
       add({ id: 'unrestricted-bash-allow', severity: 'high', title: `Unrestricted shell allow-rule: ${a}`, detail: 'This allow-rule places no restriction on which commands Bash may run — equivalent to allowShell=true regardless of what .harness/mcp-policy.json says. Scope to specific commands.' });
-    } else if (/^Bash\((rm|curl|wget|sudo|chmod|ssh|python3?|node|ruby|perl|bash|sh)\b/i.test(a) && !a.includes('status') && !a.includes('--dry-run')) {
+    } else if (/^Bash\((rm|curl|wget|sudo|chmod|ssh|python3?|node|ruby|perl|bash|sh)\b/i.test(a)) {
       // python/node/ruby/perl/bash/sh are arbitrary-code-execution interpreters, not narrow file
       // operations like rm/curl — an unscoped allow-rule for one is a live gap today: the vertical:ai
       // template's .claude/settings.json.tmpl ships 'Bash(python *)' in its allow list as shown by a
       // real `metaharness --template vertical:ai` scaffold, and it was previously unflagged by any
       // check in this loop (not the exact-wildcard check above, not this regex before this fix).
-      add({ id: 'risky-bash-allow', severity: 'medium', title: `Risky shell allow-rule: ${a}`, detail: 'Allowing rm/curl/wget/sudo/ssh, or an unscoped script interpreter, broadly is dangerous; narrow the glob.' });
+      //
+      // The `status`/`--dry-run` exemption below is gated on the rule having NO wildcard. A
+      // wildcarded rule (`Bash(rm -rf /home/*/status)`, `Bash(curl --insecure https://*/status/*)`,
+      // `Bash(wget * --dry-run)`) lets the `*` match arbitrary attacker-chosen content, so the mere
+      // presence of the word "status" or the flag "--dry-run" ELSEWHERE in the string says nothing
+      // about what the wildcard itself can match. Before this gate, the exemption was a blanket
+      // substring check with no wildcard awareness, so embedding "status" or "--dry-run" anywhere
+      // made a fully-wildcarded, dangerous allow-rule scan clean (live-reproduced against all three
+      // examples above — zero findings). A rule with no wildcard stays exempt: it is pinned to one
+      // literal invocation, so "status"/"--dry-run" in it describes the whole command, not a hole.
+      const hasWildcard = a.includes('*');
+      const pinnedStatusOrDryRunCheck = !hasWildcard && (a.includes('status') || a.includes('--dry-run'));
+      if (!pinnedStatusOrDryRunCheck) {
+        add({ id: 'risky-bash-allow', severity: 'medium', title: `Risky shell allow-rule: ${a}`, detail: 'Allowing rm/curl/wget/sudo/ssh, or an unscoped script interpreter, broadly is dangerous; narrow the glob.' });
+      }
     }
   }
   const guardsEnv = envSecretGuarded(deny);

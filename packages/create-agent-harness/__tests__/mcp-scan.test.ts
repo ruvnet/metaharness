@@ -229,6 +229,38 @@ describe('scanMcp', () => {
       expect(r.findings.map((f) => f.id), `expected ${rule} to be flagged`).toContain('risky-bash-allow');
     }
   });
+
+  // Dream Cycle 2026-12-23: the 'status'/'--dry-run' exemption used to be a blanket substring
+  // check with no wildcard awareness, so embedding the literal word "status" or the flag
+  // "--dry-run" ANYWHERE in an otherwise fully-wildcarded, dangerous Bash allow-rule bypassed
+  // risky-bash-allow entirely — live-reproduced against all three rules below (zero findings
+  // pre-fix). A wildcard lets the rule match arbitrary attacker-chosen content, so a fixed
+  // substring elsewhere in the string proves nothing about what the wildcard itself can match.
+  it('still flags a wildcarded, dangerous Bash allow-rule even when it contains the word "status"', async () => {
+    for (const rule of [
+      'Bash(rm -rf /home/*/status)',
+      'Bash(curl --insecure https://*/status/*)',
+      'Bash(wget * --status)',
+    ]) {
+      const dir = await makeHarness({ policy: SAFE, allow: [rule], deps: { '@metaharness/kernel': '0.1.0' } });
+      const r = scanMcp(dir);
+      expect(r.findings.map((f) => f.id), `expected ${rule} to be flagged`).toContain('risky-bash-allow');
+    }
+  });
+
+  it('still flags a wildcarded Bash allow-rule even when it contains the literal flag "--dry-run"', async () => {
+    const dir = await makeHarness({ policy: SAFE, allow: ['Bash(rm --dry-run *)'], deps: { '@metaharness/kernel': '0.1.0' } });
+    const r = scanMcp(dir);
+    expect(r.findings.map((f) => f.id)).toContain('risky-bash-allow');
+  });
+
+  it('keeps the exemption for a non-wildcarded, pinned status/dry-run invocation (no regression)', async () => {
+    for (const rule of ['Bash(ssh status)', 'Bash(rm --dry-run)']) {
+      const dir = await makeHarness({ policy: SAFE, allow: [rule], deps: { '@metaharness/kernel': '0.1.0' } });
+      const r = scanMcp(dir);
+      expect(r.findings.map((f) => f.id), `expected ${rule} to stay exempt`).not.toContain('risky-bash-allow');
+    }
+  });
 });
 
 // GH #4 (mutation finding): the CI security gate blocks (exit 1) iff a HIGH finding is present, so a
