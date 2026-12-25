@@ -1,0 +1,376 @@
+{
+  "data_source": "SYNTHETIC",
+  "bounds": {
+    "generations": 3,
+    "childrenPerGeneration": 4,
+    "maxPromoted": 1,
+    "anchorBounds": {
+      "min": 0.05,
+      "max": 0.45
+    }
+  },
+  "baseline": {
+    "id": "baseline",
+    "parentId": null,
+    "generation": 0,
+    "anchorStrength": 0.3,
+    "primary": 0.180609,
+    "regressed": false,
+    "raw": {
+      "anchorStrength": 0.3,
+      "calibrationGain": 0.5588163852765985,
+      "economicsGain": -0.19759748467926472,
+      "anchoredECE": 0.121693,
+      "naiveECE": 0.275833,
+      "anchoredCost": 1.79631,
+      "naiveCost": 1.499928,
+      "anchoredQuality": 0.768333,
+      "naiveQuality": 0.733333
+    }
+  },
+  "winner": {
+    "id": "g1_v3",
+    "parentId": "baseline",
+    "generation": 1,
+    "anchorStrength": 0.361935,
+    "primary": 0.219936,
+    "regressed": false,
+    "raw": {
+      "anchorStrength": 0.3619347659827619,
+      "calibrationGain": 0.5394242168268482,
+      "economicsGain": -0.09955277853336972,
+      "anchoredECE": 0.127042,
+      "naiveECE": 0.275833,
+      "anchoredCost": 1.64925,
+      "naiveCost": 1.499928,
+      "anchoredQuality": 0.751667,
+      "naiveQuality": 0.733333
+    }
+  },
+  "promoted": 0.361935,
+  "lineage": [
+    {
+      "id": "baseline",
+      "parentId": null,
+      "generation": 0,
+      "anchorStrength": 0.3,
+      "primary": 0.180609,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.3,
+        "calibrationGain": 0.5588163852765985,
+        "economicsGain": -0.19759748467926472,
+        "anchoredECE": 0.121693,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.79631,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.768333,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g1_v0",
+      "parentId": "baseline",
+      "generation": 1,
+      "anchorStrength": 0.259582,
+      "primary": 0.142471,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.259581637974919,
+        "calibrationGain": 0.5451196919875432,
+        "economicsGain": -0.2601784885674513,
+        "anchoredECE": 0.125471,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.890177,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.773333,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g1_v1",
+      "parentId": "baseline",
+      "generation": 1,
+      "anchorStrength": 0.197923,
+      "primary": 0.054314,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.1979226434611886,
+        "calibrationGain": 0.47116552406709855,
+        "economicsGain": -0.362536735096618,
+        "anchoredECE": 0.14587,
+        "naiveECE": 0.275833,
+        "anchoredCost": 2.043707,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.79,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g1_v2",
+      "parentId": "baseline",
+      "generation": 1,
+      "anchorStrength": 0.186263,
+      "primary": 0.052076,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.1862625673742307,
+        "calibrationGain": 0.46080418224070363,
+        "economicsGain": -0.3566524526510606,
+        "anchoredECE": 0.148728,
+        "naiveECE": 0.275833,
+        "anchoredCost": 2.034881,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.788333,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g1_v3",
+      "parentId": "baseline",
+      "generation": 1,
+      "anchorStrength": 0.361935,
+      "primary": 0.219936,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.3619347659827619,
+        "calibrationGain": 0.5394242168268482,
+        "economicsGain": -0.09955277853336972,
+        "anchoredECE": 0.127042,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.64925,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.751667,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g2_v0",
+      "parentId": "g1_v3",
+      "generation": 2,
+      "anchorStrength": 0.15554,
+      "primary": 0.031127,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.15554035533198934,
+        "calibrationGain": 0.42093223073381353,
+        "economicsGain": -0.3586785499037289,
+        "anchoredECE": 0.159726,
+        "naiveECE": 0.275833,
+        "anchoredCost": 2.03792,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.785,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g2_v1",
+      "parentId": "g1_v3",
+      "generation": 2,
+      "anchorStrength": 0.312695,
+      "primary": 0.183971,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.3126950709263319,
+        "calibrationGain": 0.5414363038505183,
+        "economicsGain": -0.17349366102906283,
+        "anchoredECE": 0.126487,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.760156,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.768333,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g2_v2",
+      "parentId": "g1_v3",
+      "generation": 2,
+      "anchorStrength": 0.27125,
+      "primary": 0.164828,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.2712495033684212,
+        "calibrationGain": 0.5601033958953424,
+        "economicsGain": -0.23044772815761827,
+        "anchoredECE": 0.121338,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.845583,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.766667,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g2_v3",
+      "parentId": "g1_v3",
+      "generation": 2,
+      "anchorStrength": 0.312472,
+      "primary": 0.183953,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.3124724222095548,
+        "calibrationGain": 0.5414000500302719,
+        "economicsGain": -0.17349366102906283,
+        "anchoredECE": 0.126497,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.760156,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.768333,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g3_v0",
+      "parentId": "g1_v3",
+      "generation": 3,
+      "anchorStrength": 0.21083,
+      "primary": 0.070862,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.21082995907951319,
+        "calibrationGain": 0.4920586006750461,
+        "economicsGain": -0.35033548276983956,
+        "anchoredECE": 0.140107,
+        "naiveECE": 0.275833,
+        "anchoredCost": 2.025406,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.79,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g3_v1",
+      "parentId": "g1_v3",
+      "generation": 3,
+      "anchorStrength": 0.45,
+      "primary": 0.149655,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.45,
+        "calibrationGain": 0.37358836687415936,
+        "economicsGain": -0.07427756532313562,
+        "anchoredECE": 0.172785,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.611339,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.745,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g3_v2",
+      "parentId": "g1_v3",
+      "generation": 3,
+      "anchorStrength": 0.45,
+      "primary": 0.149655,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.45,
+        "calibrationGain": 0.37358836687415936,
+        "economicsGain": -0.07427756532313562,
+        "anchoredECE": 0.172785,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.611339,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.745,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g3_v3",
+      "parentId": "g1_v3",
+      "generation": 3,
+      "anchorStrength": 0.220957,
+      "primary": 0.082078,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.220957135626969,
+        "calibrationGain": 0.5073323351448159,
+        "economicsGain": -0.3431771391693469,
+        "anchoredECE": 0.135894,
+        "naiveECE": 0.275833,
+        "anchoredCost": 2.014669,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.788333,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g3_v4",
+      "parentId": "g1_v1",
+      "generation": 3,
+      "anchorStrength": 0.061073,
+      "primary": 0.0399,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.0610731441069174,
+        "calibrationGain": 0.2935471825343595,
+        "economicsGain": -0.21374625982047146,
+        "anchoredECE": 0.194863,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.820532,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.743333,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g3_v5",
+      "parentId": "g1_v1",
+      "generation": 3,
+      "anchorStrength": 0.257317,
+      "primary": 0.135801,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.25731720266277386,
+        "calibrationGain": 0.5403523146251535,
+        "economicsGain": -0.2687509000432022,
+        "anchoredECE": 0.126786,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.903035,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.773333,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g3_v6",
+      "parentId": "g1_v1",
+      "generation": 3,
+      "anchorStrength": 0.094643,
+      "primary": 0.019212,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.09464290669079807,
+        "calibrationGain": 0.34390011347445737,
+        "economicsGain": -0.3054759961811501,
+        "anchoredECE": 0.180974,
+        "naiveECE": 0.275833,
+        "anchoredCost": 1.95812,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.771667,
+        "naiveQuality": 0.733333
+      }
+    },
+    {
+      "id": "g3_v7",
+      "parentId": "g1_v1",
+      "generation": 3,
+      "anchorStrength": 0.215103,
+      "primary": 0.073226,
+      "regressed": false,
+      "raw": {
+        "anchorStrength": 0.21510310796978982,
+        "calibrationGain": 0.5000126888370862,
+        "economicsGain": -0.35356163762527265,
+        "anchoredECE": 0.137913,
+        "naiveECE": 0.275833,
+        "anchoredCost": 2.030245,
+        "naiveCost": 1.499928,
+        "anchoredQuality": 0.791667,
+        "naiveQuality": 0.733333
+      }
+    }
+  ]
+}
