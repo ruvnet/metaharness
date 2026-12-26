@@ -40,6 +40,15 @@ export const FROZEN_HOLDOUT_ACCEPTANCE = {
   costWinFraction: 0.4,
 } as const;
 
+/** A present-but-non-finite (NaN/±Infinity) extra-axis value is corrupted evidence, not an absent one —
+ *  `>`/`>=`/`<` silently return `false` for NaN and can silently return `true` for a mismatched-sign
+ *  Infinity, so treat non-finite as a reject rather than let it dodge the comparison it feeds. Mirrors the
+ *  flywheel base gate's own `isValidScore` hardening, ported here since these composite extras never got it
+ *  (disclosed 2026-10-26/2026-10-31, unfixed on `main` until tonight). */
+function isFiniteNum(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
 /** The composite HLE gate. `evidence.baseline`/`candidate` MUST be HleScore (they carry the extra axes). */
 export function hlePromotionRule(evidence: PromotionEvidence): PromotionDecision {
   // 1) the FROZEN default gate — untouched, called verbatim.
@@ -51,26 +60,33 @@ export function hlePromotionRule(evidence: PromotionEvidence): PromotionDecision
 
   // 2) HLE extras (guard for the case a plain Score slips through).
   if (typeof c.accuracy === 'number' && typeof b.accuracy === 'number') {
-    // MATERIALITY: an accuracy win OR a cost win — one must hold. (The frozen base gate already ensures
-    // accuracy never regresses and cost/correct never worsens, so both branches are frozen-compatible.)
-    const accuracyWin = c.accuracy >= b.accuracy + HLE_ACCURACY_MARGIN;
-    const costWin = c.accuracy >= b.accuracy && c.costPerCorrect <= b.costPerCorrect * (1 - HLE_COST_WIN_FRACTION);
-    if (!accuracyWin && !costWin) reasons.push('immaterial_no_accuracy_or_cost_win');
-    if (c.formatErrorRate > b.formatErrorRate) reasons.push('format_error_worsened');
-    if (c.calibrationError > b.calibrationError + 1e-9) reasons.push('calibration_worsened');
-    const regressions = subjectRegressionCount(b, c);
-    if (regressions > HLE_MAX_SUBJECT_REGRESSIONS) reasons.push(`subject_regressions_${regressions}`);
+    if (!isFiniteNum(c.accuracy) || !isFiniteNum(b.accuracy)) {
+      reasons.push('non_finite_extra_axis_evidence');
+    } else {
+      // MATERIALITY: an accuracy win OR a cost win — one must hold. (The frozen base gate already ensures
+      // accuracy never regresses and cost/correct never worsens, so both branches are frozen-compatible.)
+      const accuracyWin = c.accuracy >= b.accuracy + HLE_ACCURACY_MARGIN;
+      const costWin = isFiniteNum(c.costPerCorrect) && isFiniteNum(b.costPerCorrect) &&
+        c.accuracy >= b.accuracy && c.costPerCorrect <= b.costPerCorrect * (1 - HLE_COST_WIN_FRACTION);
+      if (!accuracyWin && !costWin) reasons.push('immaterial_no_accuracy_or_cost_win');
+      if (!isFiniteNum(c.formatErrorRate) || !isFiniteNum(b.formatErrorRate) || c.formatErrorRate > b.formatErrorRate) reasons.push('format_error_worsened');
+      if (!isFiniteNum(c.calibrationError) || !isFiniteNum(b.calibrationError) || c.calibrationError > b.calibrationError + 1e-9) reasons.push('calibration_worsened');
+      const regressions = subjectRegressionCount(b, c);
+      if (regressions > HLE_MAX_SUBJECT_REGRESSIONS) reasons.push(`subject_regressions_${regressions}`);
+    }
   }
 
   return { promote: reasons.length === 0, reasons };
 }
 
-/** Number of subjects whose accuracy dropped candidate-vs-baseline (only subjects present in both). */
+/** Number of subjects whose accuracy dropped candidate-vs-baseline, or is corrupted (only subjects
+ *  present as a number in both — a non-finite value counts as a regression rather than being skipped). */
 export function subjectRegressionCount(baseline: HleScore, candidate: HleScore): number {
   let count = 0;
   for (const [subj, ba] of Object.entries(baseline.perSubjectAccuracy)) {
     const ca = candidate.perSubjectAccuracy[subj as keyof typeof candidate.perSubjectAccuracy];
-    if (typeof ca === 'number' && typeof ba === 'number' && ca < ba) count++;
+    if (typeof ca !== 'number' || typeof ba !== 'number') continue;
+    if (!isFiniteNum(ca) || !isFiniteNum(ba) || ca < ba) count++;
   }
   return count;
 }
