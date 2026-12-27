@@ -61,7 +61,14 @@ export function evaluatePromotion({ seed, cand }) {
     const regressions = [...seedSet].filter((id) => !candSet.has(id)); // seed-resolved lost by cand
     const gains = [...candSet].filter((id) => !seedSet.has(id)); // newly resolved by cand
     const goldNoRegress = regressions.length === 0;
-    const emptyPatchImproves = cand.emptyPatchRate < seed.emptyPatchRate;
+    // Floor-lockout fix: emptyPatchRate is bounded in [0,1], so once a seed's holdout rate is
+    // already 0, no candidate can ever satisfy a STRICT `<` — a permanent promotion lockout
+    // (same bug class as flywheel's 2026-09-11 noopRate fix, #306/#307). At the floor, staying at
+    // 0 ("does not worsen") satisfies the clause; off-floor behavior keeps the original strict
+    // improvement requirement, unchanged.
+    const emptyPatchImproves = seed.emptyPatchRate === 0
+        ? cand.emptyPatchRate === 0
+        : cand.emptyPatchRate < seed.emptyPatchRate;
     // "does not worsen": candidate $/resolved must be <= seed's (Infinity when 0 resolved).
     const costPerResolvedNotWorse = cand.costPerResolved <= seed.costPerResolved;
     const checks = { goldNoRegress, emptyPatchImproves, costPerResolvedNotWorse };
