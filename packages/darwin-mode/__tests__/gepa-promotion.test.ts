@@ -101,6 +101,38 @@ test('STRICT rule — REJECT when cost/resolved worsens', () => {
   assert.match(v.reason, /cost\/resolved worsened/);
 });
 
+// Floor-lockout fixture: seed already has a PERFECT holdout empty-patch rate (0) — no failureClass
+// 3 rows at all. Candidate resolves strictly more + cheaper, also staying at the floor.
+const FLOOR_SEED_ROWS: Array<[boolean, number]> = [
+  [true, 0], [false, 4], [false, 5], [true, 0], [false, 2], [false, 4],
+];
+const FLOOR_CAND_ROWS: Array<[boolean, number]> = [
+  [true, 0], [false, 4], [false, 5], [true, 0], [true, 0], [false, 4],
+];
+
+test('STRICT rule — floor lockout: seed already at emptyPatchRate=0 must not permanently block promotion', () => {
+  const seed = summarizeEval(mkHoldout(FLOOR_SEED_ROWS, 0.05));
+  const cand = summarizeEval(mkHoldout(FLOOR_CAND_ROWS, 0.03)); // +1 gold, cheaper, still 0 empty-patch
+  assert.equal(seed.emptyPatchRate, 0);
+  assert.equal(cand.emptyPatchRate, 0);
+  const v = evaluatePromotion({ seed, cand });
+  // Pre-fix this failed non-vacuously: `0 < 0` is false, so emptyPatchImproves was permanently
+  // false for any seed already at the floor, rejecting even a strictly-better candidate.
+  assert.equal(v.checks.emptyPatchImproves, true);
+  assert.equal(v.promote, true);
+  assert.deepEqual(v.gains, ['inst-4']);
+});
+
+test('STRICT rule — at the floor, a candidate that moves OFF the floor (introduces an empty-patch) still rejects (fix only tolerates staying at 0, never relaxes a real regression)', () => {
+  const seed = summarizeEval(mkHoldout(FLOOR_SEED_ROWS, 0.05));
+  const worse = FLOOR_SEED_ROWS.map((r, i) => (i === 0 ? [true, 3] as [boolean, number] : r)); // introduces one empty-patch
+  const cand = summarizeEval(mkHoldout(worse, 0.03));
+  assert.equal(cand.emptyPatchRate > 0, true);
+  const v = evaluatePromotion({ seed, cand });
+  assert.equal(v.checks.emptyPatchImproves, false);
+  assert.equal(v.promote, false);
+});
+
 test('compositeKey: host+model+vertical+language+task_class+genome_version', () => {
   const k = compositeKey({ host: 'ruvultra', model: 'z-ai/glm-5.2', vertical: 'code-repair', language: 'python', task_class: 'bug-fix', genome_version: 'cand-6' });
   assert.equal(k, 'ruvultra+z-ai/glm-5.2+code-repair+python+bug-fix+cand-6');
