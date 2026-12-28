@@ -54,15 +54,12 @@ describe('buildThreatModel — mcpInUse / scanMcp detection-surface consistency'
     // discarded by formatThreatModel's early "mcp is off" return.
     expect(tm.findings.some((f) => f.id === 'no-policy')).toBe(true);
     expect(tm.worst).toBe('high');
-    // NOTE (disclosed, not fixed tonight): tm.verdict/tm.exitCode are derived
-    // from a separate boolean grid (shellAccess/policyDefaultDeny/secretsReachable/
-    // networkAccess/fileWrite/auditLog) that does not itself consider
-    // tm.worst/tm.findings severity, so a HIGH scanMcp finding like
-    // 'no-policy' can coexist with verdict:'clean' here. That is a real,
-    // narrower, separate gap from tonight's mcpInUse/scanMcp consistency fix
-    // — see the PR/gist for why it's out of scope for this diff.
-    expect(tm.verdict).toBe('clean');
-    expect(tm.exitCode).toBe(0);
+    // Dream Cycle 2026-12-28: tm.verdict/tm.exitCode now escalate to match
+    // tm.worst (escalate-only) instead of silently masking it — a HIGH
+    // scanMcp finding like 'no-policy' can no longer coexist with
+    // verdict:'clean'. Previously disclosed here as out-of-scope; closed now.
+    expect(tm.verdict).toBe('high');
+    expect(tm.exitCode).toBe(2);
   });
 
   it('BUG REPRO: formatThreatModel does not early-return "off" when only mcpServers is registered', async () => {
@@ -306,5 +303,85 @@ describe('buildThreatModel — allowedTools/deniedTools vs. role-scoped mcp-poli
     expect(tm.allowedTools).toBe(0);
     expect(tm.deniedTools).toBe(0);
     expect(tm.roleScopedToolSurface).toBeNull();
+  });
+});
+
+describe('buildThreatModel — verdict/exitCode escalation (Dream Cycle 2026-12-28)', () => {
+  it('escalates to high when networkAccess && fileWrite are both true, even though neither alone would (lethal-trifecta-style combination)', async () => {
+    const dir = await makeHarness({
+      policy: {
+        defaultDeny: true,
+        auditLog: true,
+        requireApprovalForDangerous: true,
+        toolTimeoutMs: 30000,
+        maxToolCallsPerTurn: 8,
+        allowNetwork: true,
+        allowFileWrite: true,
+      },
+      servers: { bot: { command: 'npx' } },
+    });
+    const tm = buildThreatModel(dir);
+    expect(tm.networkAccess).toBe(true);
+    expect(tm.fileWrite).toBe(true);
+    expect(tm.shellAccess).toBe(false);
+    expect(tm.secretsReachable).toBe(false);
+    // Neither flag alone reaches past 'medium' — only the combination does.
+    expect(tm.verdict).toBe('high');
+    expect(tm.exitCode).toBe(2);
+  });
+
+  it('scope boundary (disclosed, not fixed tonight): a medium-only scanMcp finding does NOT escalate a clean verdict', async () => {
+    // requireApprovalForDangerous: false triggers scanMcp's 'no-approval-gate'
+    // (medium) — a signal the verdict ladder's boolean grid never reads.
+    // Escalation here is deliberately scoped to scan.worst==='high' only:
+    // this repo's own root-level integration fixture
+    // (__tests__/harness-threat-model.test.ts's "safe policy" case, at the
+    // repo root) omits requireApprovalForDangerous and still expects
+    // verdict:'clean' — escalating on medium too would regress that
+    // established contract. Banked as a follow-up, not closed tonight.
+    const dir = await makeHarness({
+      policy: {
+        defaultDeny: true,
+        auditLog: true,
+        requireApprovalForDangerous: false,
+        toolTimeoutMs: 30000,
+        maxToolCallsPerTurn: 8,
+      },
+      deny: ['Read(./.env)'],
+      servers: { bot: { command: 'npx' } },
+    });
+    const tm = buildThreatModel(dir);
+    expect(tm.shellAccess).toBe(false);
+    expect(tm.networkAccess).toBe(false);
+    expect(tm.fileWrite).toBe(false);
+    expect(tm.secretsReachable).toBe(false);
+    expect(tm.worst).toBe('medium');
+    expect(tm.findings.some((f) => f.id === 'no-approval-gate')).toBe(true);
+    expect(tm.verdict).toBe('clean');
+    expect(tm.exitCode).toBe(0);
+  });
+
+  it('never downgrades: a boolean-grid-derived high verdict stays high even when scanMcp itself only reaches medium', async () => {
+    // secretsReachable (no .env deny guard) alone forces the boolean grid to
+    // 'high', but scanMcp's own matching signal ('no-secret-guard') is only
+    // 'medium' severity — escalation must never pull verdict down to match
+    // the lower of the two signals.
+    const dir = await makeHarness({
+      policy: {
+        defaultDeny: true,
+        auditLog: true,
+        requireApprovalForDangerous: true,
+        toolTimeoutMs: 30000,
+        maxToolCallsPerTurn: 8,
+      },
+      allow: ['Bash(npx demo*)', 'mcp__demo__*'],
+      deny: [],
+      servers: { demo: { command: 'npx' } },
+    });
+    const tm = buildThreatModel(dir);
+    expect(tm.secretsReachable).toBe(true);
+    expect(tm.worst).toBe('medium');
+    expect(tm.verdict).toBe('high');
+    expect(tm.exitCode).toBe(2);
   });
 });
