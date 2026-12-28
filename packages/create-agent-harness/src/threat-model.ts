@@ -157,7 +157,12 @@ export function buildThreatModel(dir: string, generatedAt: string = new Date().t
 
   let verdict: 'clean' | 'medium' | 'high';
   let exitCode: 0 | 1 | 2;
-  if (shellAccess || policyDefaultDeny === false || secretsReachable) {
+  // networkAccess && fileWrite together (a write-capable tool with an
+  // exfiltration path) is escalated like the lethal-trifecta/"Rule of Two"
+  // framing (Willison 2025; Meta's Agents Rule of Two, 2025-10-31): two
+  // of {sensitive/write access, exfiltration channel} co-occurring is
+  // materially riskier than either alone, not identical to it.
+  if (shellAccess || policyDefaultDeny === false || secretsReachable || (networkAccess && fileWrite)) {
     verdict = 'high';
     exitCode = 2;
   } else if (networkAccess || fileWrite || (mcpInUse && auditLog === false)) {
@@ -166,6 +171,21 @@ export function buildThreatModel(dir: string, generatedAt: string = new Date().t
   } else {
     verdict = 'clean';
     exitCode = 0;
+  }
+
+  // Escalate-only (monotonic, never downgrades): scan.worst is computed
+  // independently by scanMcp() and must not be silently outranked by this
+  // file's own boolean grid — a HIGH scanMcp finding (e.g. 'no-policy',
+  // 'allow-shell', 'wildcard-tool-perm') can otherwise coexist with
+  // verdict:'clean' here if none of the booleans above happen to be true.
+  // Matches OWASP's AI Agent Security Cheat Sheet: gate on the
+  // highest-impact signal, never average/independently-score it away.
+  if (scan.worst === 'high' && verdict !== 'high') {
+    verdict = 'high';
+    exitCode = 2;
+  } else if (scan.worst === 'medium' && verdict === 'clean') {
+    verdict = 'medium';
+    exitCode = 1;
   }
 
   return {
