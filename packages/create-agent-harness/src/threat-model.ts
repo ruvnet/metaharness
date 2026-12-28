@@ -173,19 +173,22 @@ export function buildThreatModel(dir: string, generatedAt: string = new Date().t
     exitCode = 0;
   }
 
-  // Escalate-only (monotonic, never downgrades): scan.worst is computed
-  // independently by scanMcp() and must not be silently outranked by this
-  // file's own boolean grid — a HIGH scanMcp finding (e.g. 'no-policy',
-  // 'allow-shell', 'wildcard-tool-perm') can otherwise coexist with
-  // verdict:'clean' here if none of the booleans above happen to be true.
-  // Matches OWASP's AI Agent Security Cheat Sheet: gate on the
-  // highest-impact signal, never average/independently-score it away.
+  // Escalate-only (monotonic, never downgrades), scoped to HIGH only:
+  // scan.worst is computed independently by scanMcp() and must not be
+  // silently outranked by this file's own boolean grid — a HIGH scanMcp
+  // finding (e.g. 'no-policy', 'allow-shell', 'wildcard-tool-perm') can
+  // otherwise coexist with verdict:'clean' here if none of the booleans
+  // above happen to be true. Matches OWASP's AI Agent Security Cheat
+  // Sheet: gate on the highest-impact signal, never average it away.
+  // Deliberately NOT extended to scan.worst==='medium': several of
+  // scanMcp's medium findings (e.g. 'no-approval-gate', 'no-timeout')
+  // are intentionally allowed to coexist with a 'clean' verdict by this
+  // repo's own existing root-level integration fixture
+  // (__tests__/harness-threat-model.test.ts's "safe policy" case) —
+  // disclosed as a narrower, separate gap, not closed tonight.
   if (scan.worst === 'high' && verdict !== 'high') {
     verdict = 'high';
     exitCode = 2;
-  } else if (scan.worst === 'medium' && verdict === 'clean') {
-    verdict = 'medium';
-    exitCode = 1;
   }
 
   return {

@@ -330,9 +330,15 @@ describe('buildThreatModel — verdict/exitCode escalation (Dream Cycle 2026-12-
     expect(tm.exitCode).toBe(2);
   });
 
-  it('escalates clean -> medium when scanMcp finds a real medium-severity issue the boolean grid alone does not see', async () => {
+  it('scope boundary (disclosed, not fixed tonight): a medium-only scanMcp finding does NOT escalate a clean verdict', async () => {
     // requireApprovalForDangerous: false triggers scanMcp's 'no-approval-gate'
     // (medium) — a signal the verdict ladder's boolean grid never reads.
+    // Escalation here is deliberately scoped to scan.worst==='high' only:
+    // this repo's own root-level integration fixture
+    // (__tests__/harness-threat-model.test.ts's "safe policy" case, at the
+    // repo root) omits requireApprovalForDangerous and still expects
+    // verdict:'clean' — escalating on medium too would regress that
+    // established contract. Banked as a follow-up, not closed tonight.
     const dir = await makeHarness({
       policy: {
         defaultDeny: true,
@@ -351,8 +357,8 @@ describe('buildThreatModel — verdict/exitCode escalation (Dream Cycle 2026-12-
     expect(tm.secretsReachable).toBe(false);
     expect(tm.worst).toBe('medium');
     expect(tm.findings.some((f) => f.id === 'no-approval-gate')).toBe(true);
-    expect(tm.verdict).toBe('medium');
-    expect(tm.exitCode).toBe(1);
+    expect(tm.verdict).toBe('clean');
+    expect(tm.exitCode).toBe(0);
   });
 
   it('never downgrades: a boolean-grid-derived high verdict stays high even when scanMcp itself only reaches medium', async () => {
