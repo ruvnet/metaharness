@@ -72,6 +72,12 @@ export function agentsMarkdown(spec: HarnessSpec): string {
       `block that is **not projected** on this host (documented no-op — ` +
       `kernel-js \`HarnessSpec.autonomous\` must never be silently dropped).\n`
     : '';
+  const statusLineNote = spec.statusLine
+    ? `\n## Status line (ADR-044)\n\nPi has no native status-line ` +
+      `surface. This harness spec declares a \`statusLine\` that is **not ` +
+      `projected** on this host (documented no-op — kernel-js ` +
+      `\`HarnessSpec.statusLine\` must never be silently dropped).\n`
+    : '';
   return `# ${spec.name}
 
 ${spec.description ?? ''}
@@ -79,7 +85,7 @@ ${spec.description ?? ''}
 ## Agents
 
 ${(spec.agents ?? []).map(a => `### ${a.name}\n\n${a.systemPrompt ?? ''}`).join('\n\n')}
-${autonomousNote}`;
+${autonomousNote}${statusLineNote}`;
 }
 
 /**

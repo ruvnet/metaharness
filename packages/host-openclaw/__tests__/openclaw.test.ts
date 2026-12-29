@@ -123,6 +123,15 @@ describe('@metaharness/host-openclaw — config generation', () => {
       const withoutAutonomous = installScript({ name: 'x' });
       expect(withoutAutonomous).not.toContain('ADR-246');
     });
+
+    it('discloses ADR-044 statusLine as an explicit no-op, never silently drops it', () => {
+      const withStatusLine = installScript({ name: 'x', statusLine: 'echo hi' } as any);
+      expect(withStatusLine).toContain('ADR-044');
+      expect(withStatusLine).toMatch(/NOT projected/);
+
+      const withoutStatusLine = installScript({ name: 'x' });
+      expect(withoutStatusLine).not.toMatch(/status.line/i);
+    });
   });
 
   describe('adapter export', () => {

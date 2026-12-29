@@ -185,6 +185,15 @@ describe('@metaharness/host-github-actions (ADR-033)', () => {
       expect(y).not.toMatch(/^run: rm -rf/m);
     });
 
+    it('installRunbook discloses ADR-044 statusLine as an explicit no-op, never silently drops it', () => {
+      const withStatusLine = installRunbook({ ...base, statusLine: 'echo hi' } as HarnessSpec);
+      expect(withStatusLine).toContain('ADR-044');
+      expect(withStatusLine).toContain('not projected');
+
+      const withoutStatusLine = installRunbook(base);
+      expect(withoutStatusLine).not.toMatch(/status.line/i);
+    });
+
     it('omits both the gate step and a real schedule trigger when autonomous is absent', () => {
       expect(yml).not.toContain('ADR-246 autonomous gate');
       expect(yml).not.toMatch(/^ {2}schedule:/m);

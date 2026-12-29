@@ -286,6 +286,7 @@ export function installRunbook(spec: HarnessSpec): string {
   if (autonomous?.gateCommand) projected.push('`gateCommand` → a real pre-flight gating step (the job fails if it exits non-zero)');
   if (autonomous?.goal) notProjected.push('`goal` (no native goal/token-budget surface)');
   if (autonomous?.maxTurns !== undefined) notProjected.push('`maxTurns` (no native turn-budget surface)');
+  const statusLineSet = !!spec.statusLine;
   return [
     `# Installing ${spec.name} as a GitHub Actions harness`,
     '',
@@ -334,6 +335,17 @@ export function installRunbook(spec: HarnessSpec): string {
                   `${notProjected.join('; ')}.`,
               ]
             : []),
+        ]
+      : []),
+    ...(statusLineSet
+      ? [
+          '',
+          '## Status line (ADR-044)',
+          '',
+          'GitHub Actions has no native status-line surface (there is no ' +
+            'interactive session to decorate). This harness spec declares a ' +
+            '`statusLine` that is **not projected** on this host (documented ' +
+            'no-op — kernel-js `HarnessSpec.statusLine` must never be silently dropped).',
         ]
       : []),
   ].join('\n') + '\n';

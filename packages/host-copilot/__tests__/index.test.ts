@@ -86,6 +86,15 @@ describe('@metaharness/host-copilot (iter 127, ADR-032)', () => {
     expect(withoutAutonomous).not.toContain('ADR-246');
   });
 
+  it('copilotInstructions discloses ADR-044 statusLine as an explicit no-op, never silently drops it', () => {
+    const withStatusLine = copilotInstructions({ ...baseSpec, statusLine: 'echo hi' } as any);
+    expect(withStatusLine).toContain('ADR-044');
+    expect(withStatusLine).toContain('not projected');
+
+    const withoutStatusLine = copilotInstructions(baseSpec as any);
+    expect(withoutStatusLine).not.toMatch(/status.line/i);
+  });
+
   it('adapter.generateConfig emits both .vscode/mcp.json and install.md', () => {
     const out = adapter.generateConfig!(baseSpec as any);
     const keys = Object.keys(out);

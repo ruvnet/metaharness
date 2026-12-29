@@ -290,6 +290,15 @@ export function installScript(spec: HarnessSpec): string {
           '# never be silently dropped).',
         ]
       : []),
+    ...(spec.statusLine
+      ? [
+          '',
+          '# Status line (ADR-044): RVM has no native status-line',
+          '# surface. This harness spec declares a statusLine that is',
+          '# NOT projected on this host (documented no-op -- kernel-js',
+          '# HarnessSpec.statusLine must never be silently dropped).',
+        ]
+      : []),
   ].join('\n') + '\n';
 }
 
