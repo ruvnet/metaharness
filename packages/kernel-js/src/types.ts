@@ -37,6 +37,12 @@ export interface HarnessSpec {
   agents?: AgentSpec[];
   hooks?: HookSpec[];
   permissions?: { allow?: string[]; deny?: string[] };
+  /**
+   * ADR-044 capability-coverage discipline. Host adapters must project this
+   * field per host or emit an explicit documented no-op — never silently
+   * drop. (Dream Cycle 2026-12-29: 8/10 adapters did neither until tonight —
+   * same gap class as `hooks`, closed 2026-12-19.)
+   */
   statusLine?: string;
   /**
    * Autonomous-mode fields (ADR-246 §2.2). Host adapters must project this

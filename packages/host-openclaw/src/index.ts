@@ -221,6 +221,13 @@ export function installScript(spec: HarnessSpec): string {
     lines.push('# this host (documented no-op -- kernel-js HarnessSpec.autonomous must');
     lines.push('# never be silently dropped).');
   }
+  if (spec.statusLine) {
+    lines.push('');
+    lines.push('# Status line (ADR-044): OpenClaw has no native status-line');
+    lines.push('# surface. This harness spec declares a statusLine that is');
+    lines.push('# NOT projected on this host (documented no-op -- kernel-js');
+    lines.push('# HarnessSpec.statusLine must never be silently dropped).');
+  }
   return lines.join('\n') + '\n';
 }
 

@@ -103,6 +103,15 @@ describe('@metaharness/host-opencode (iter 128, ADR-036)', () => {
     expect(withoutAutonomous).not.toContain('ADR-246');
   });
 
+  it('installRunbook discloses ADR-044 statusLine as an explicit no-op, never silently drops it', () => {
+    const withStatusLine = installRunbook({ ...baseSpec, statusLine: 'echo hi' } as any);
+    expect(withStatusLine).toContain('ADR-044');
+    expect(withStatusLine).toContain('not projected');
+
+    const withoutStatusLine = installRunbook(baseSpec as any);
+    expect(withoutStatusLine).not.toMatch(/status.line/i);
+  });
+
   it('adapter.generateConfig emits both .opencode/opencode.json and install.md', () => {
     const out = adapter.generateConfig!(baseSpec as any);
     expect(Object.keys(out)).toContain('.opencode/opencode.json');

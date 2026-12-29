@@ -47,6 +47,16 @@ export function agentsMarkdown(spec: HarnessSpec): string {
       '',
     );
   }
+  if (spec.statusLine) {
+    lines.push(
+      '## Status line (ADR-044)',
+      '',
+      'Codex has no native status-line surface. This harness spec declares ' +
+        'a `statusLine` that is **not projected** on this host (documented ' +
+        'no-op — kernel-js `HarnessSpec.statusLine` must never be silently dropped).',
+      '',
+    );
+  }
   return lines.join('\n');
 }
 
@@ -159,7 +169,7 @@ export const adapter: HostAdapter = {
       'install-mcp.sh': mcpAddCommands(spec).join('\n') + '\n',
     };
     // ADR-044: emit AGENTS.md (system prompt + agent roster).
-    if (spec.systemPrompt || spec.description || (spec.agents?.length ?? 0) > 0) {
+    if (spec.systemPrompt || spec.description || (spec.agents?.length ?? 0) > 0 || spec.statusLine) {
       out['AGENTS.md'] = agentsMarkdown(spec);
     }
     return out;

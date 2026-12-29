@@ -189,6 +189,17 @@ export function installRunbook(spec: HarnessSpec): string {
             'never be silently dropped).',
         ]
       : []),
+    ...(spec.statusLine
+      ? [
+          '',
+          '## Status line (ADR-044)',
+          '',
+          'OpenCode has no native status-line surface. This harness spec ' +
+            'declares a `statusLine` that is **not projected** on this host ' +
+            '(documented no-op — kernel-js `HarnessSpec.statusLine` must ' +
+            'never be silently dropped).',
+        ]
+      : []),
   ].join('\n') + '\n';
 }
 

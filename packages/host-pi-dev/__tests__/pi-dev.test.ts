@@ -54,6 +54,15 @@ describe('@metaharness/host-pi-dev', () => {
       const withoutAutonomous = agentsMarkdown(base);
       expect(withoutAutonomous).not.toContain('ADR-246');
     });
+
+    it('discloses ADR-044 statusLine as an explicit no-op, never silently drops it', () => {
+      const withStatusLine = agentsMarkdown({ ...base, statusLine: 'echo hi' });
+      expect(withStatusLine).toContain('ADR-044');
+      expect(withStatusLine).toContain('not projected');
+
+      const withoutStatusLine = agentsMarkdown(base);
+      expect(withoutStatusLine).not.toMatch(/status.line/i);
+    });
   });
 
   // ADR-044 — trust.json was missing entirely.

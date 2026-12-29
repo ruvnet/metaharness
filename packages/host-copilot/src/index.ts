@@ -141,6 +141,16 @@ export function copilotInstructions(spec: HarnessSpec): string {
     for (const a of spec.agents) lines.push(`- **${a.name}**: ${a.systemPrompt ?? ''}`);
     lines.push('');
   }
+  if (spec.statusLine) {
+    lines.push(
+      '## Status line (ADR-044)',
+      '',
+      'GitHub Copilot has no native status-line surface. This harness spec ' +
+        'declares a `statusLine` that is **not projected** on this host ' +
+        '(documented no-op — kernel-js `HarnessSpec.statusLine` must never be silently dropped).',
+      '',
+    );
+  }
   return lines.join('\n');
 }
 
@@ -152,7 +162,7 @@ export const adapter: HostAdapter = {
       'install.md': installRunbook(spec),
     };
     // ADR-044: emit Copilot custom instructions (system prompt + agent roles).
-    if (spec.systemPrompt || spec.description || (spec.agents?.length ?? 0) > 0) {
+    if (spec.systemPrompt || spec.description || (spec.agents?.length ?? 0) > 0 || spec.statusLine) {
       out['.github/copilot-instructions.md'] = copilotInstructions(spec);
     }
     return out;

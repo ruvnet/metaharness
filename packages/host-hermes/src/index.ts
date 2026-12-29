@@ -162,6 +162,15 @@ export function cliConfigYaml(spec: HarnessSpec): string {
       '# never be silently dropped).',
     );
   }
+  if (spec.statusLine) {
+    lines.push(
+      '',
+      '# Status line (ADR-044): Hermes Agent has no native status-line',
+      '# surface. This harness spec declares a statusLine that is',
+      '# NOT projected on this host (documented no-op -- kernel-js',
+      '# HarnessSpec.statusLine must never be silently dropped).',
+    );
+  }
   return lines.join('\n') + '\n';
 }
 
