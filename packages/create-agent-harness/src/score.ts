@@ -287,7 +287,14 @@ function scoreMcpSafety(dir: string): McpScore {
   return { name: 'MCP safety', weight: 0.2, score: Math.min(100, s), signals, mcpRisk: risk };
 }
 
-function scoreTestCoverage(dir: string): DimensionScore {
+interface TestCoverageScore extends DimensionScore {
+  // True only when a real test file or an authored `npm test` script was
+  // found. CI-workflow presence alone does NOT set this — a repo can have a
+  // lint/release-only workflow and zero tests (Dream Cycle 2026-12-30).
+  realTestEvidence: boolean;
+}
+
+function scoreTestCoverage(dir: string): TestCoverageScore {
   const signals: string[] = [];
   let s = 0;
   // Dream Cycle 2026-10-25: an empty test directory (dirExists true, zero
@@ -298,7 +305,8 @@ function scoreTestCoverage(dir: string): DimensionScore {
     signals.push('test directory present');
   }
   const pkg = safeReadJson(join(dir, 'package.json'));
-  if (pkg?.scripts?.test) {
+  const hasAuthoredTestScript = Boolean(pkg?.scripts?.test);
+  if (hasAuthoredTestScript) {
     s += 25;
     signals.push(`npm test → ${pkg.scripts.test}`);
   }
@@ -307,7 +315,13 @@ function scoreTestCoverage(dir: string): DimensionScore {
     signals.push('CI workflow present');
   }
   if (s === 0) signals.push('no test signals detected');
-  return { name: 'Test coverage', weight: 0.15, score: Math.min(100, s), signals };
+  return {
+    name: 'Test coverage',
+    weight: 0.15,
+    score: Math.min(100, s),
+    signals,
+    realTestEvidence: hasTests || hasAuthoredTestScript,
+  };
 }
 
 interface PublishScore extends DimensionScore {
@@ -395,8 +409,12 @@ export function buildScorecard(dir: string, generatedAt: string = new Date().toI
   // one dimension over. `releaseReady` can never be true when MCP risk is High.
   const releaseReady = publishReadiness.releaseReady && mcpSafety.mcpRisk !== 'High';
 
-  // Detect tests: any of __tests__/ tests/ test/.
-  const testsDetected = testCoverage.score > 0;
+  // Detect tests: real test files (any of __tests__/ tests/ test/) or an
+  // authored `npm test` script — NOT CI-workflow presence alone (Dream Cycle
+  // 2026-12-30). `testCoverage.score` can be nonzero (25/100, "CI workflow
+  // present") with zero real test evidence, which previously made this badge
+  // silently true for a lint/release-only CI setup with no tests anywhere.
+  const testsDetected = testCoverage.realTestEvidence;
 
   return {
     schema: 1,
