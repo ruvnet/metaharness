@@ -20,11 +20,11 @@ Add a small evidence only boundary to `@metaharness/flywheel`: `IndependentRevie
 
 The packet:
 
-1. binds review, run, tenant, candidate, task, policy, evaluator, and generic reviewer role;
+1. binds review, run, tenant, candidate, task, policy, evaluator, reviewer, and generic reviewer role;
 2. contains only typed content addressed evidence references;
 3. rejects unknown top level and evidence fields;
 4. rejects unknown evidence classes;
-5. excludes worker reasoning, peer messages, prior verdicts, reward history, shared scratchpads, and reviewer identity by schema;
+5. excludes worker reasoning, peer messages, prior verdicts, reward history, shared scratchpads, and a peer reviewer's identity by schema — the packet's own `reviewerDigest` binds only the reviewer it is issued to (rejected when equal to `evaluatorDigest`; see Trust boundary) and is never exposed as evidence to that reviewer;
 6. bounds evidence count and total declared bytes;
 7. sorts evidence before hashing so packet bytes are deterministic;
 8. expires;
@@ -37,7 +37,9 @@ The packet does not authorize promotion, execution, deployment, credential acces
 
 The packet proves only what was admitted into the packet. It does not prove that a host process withheld other state from the reviewer. A production review runner must create a fresh reviewer context, materialize only evidence references present in a verified packet, deny shared memory and peer message surfaces, and keep protected evaluator state outside model context.
 
-`packetDigest` is an unkeyed SHA-256 over the canonical packet. It detects mutation between prepare and verify; it does not authenticate who prepared the packet. Anyone can mint a packet that verifies, so authenticity comes only from the caller-supplied expectation (tenant, candidate, task, policy, evaluator, role) and from the runner that owns packet construction. Identifier fields are bounded tokens (`[A-Za-z0-9._:/]`, 128 chars), which limits but does not eliminate a low-bandwidth covert channel through `reviewId`, `runId`, and evidence `id`.
+`packetDigest` is an unkeyed SHA-256 over the canonical packet. It detects mutation between prepare and verify; it does not authenticate who prepared the packet. Anyone can mint a packet that verifies, so authenticity comes only from the caller-supplied expectation (tenant, candidate, task, policy, evaluator, reviewer, role) and from the runner that owns packet construction. Identifier fields are bounded tokens (`[A-Za-z0-9._:/]`, 128 chars), which limits but does not eliminate a low-bandwidth covert channel through `reviewId`, `runId`, and evidence `id`.
+
+`reviewerDigest` is the same kind of opaque, caller-supplied digest as `evaluatorDigest` — not an authenticated model or provider identity. The schema only rejects literal reuse of one identity string for both roles (`reviewerDigest === evaluatorDigest`). Two distinct digests can still name the same underlying model family, so this closes the trivial reuse case, not the behavioral-independence question `Emergent Collusion` raises: real reviewer diversity (distinct model families, as that paper's own mitigation suggests) is a production runner's reviewer-selection policy, enforced outside this schema, not a property this packet can prove by itself.
 
 Input is snapshotted before validation: only plain objects and dense plain arrays are accepted, every field is read once from an own enumerable data property, and symbol keys, accessors, subclasses, holes, and extra array fields fail closed. Evidence is ordered by code unit rather than `localeCompare`, so the digest does not vary with the host ICU locale.
 
@@ -82,7 +84,7 @@ Rejected for independent review. Prior verdicts may be used by a later aggregati
 4. Evidence identifiers are unique.
 5. Evidence kinds are allowlisted.
 6. Total declared evidence bytes are bounded.
-7. Tenant, policy, evaluator, candidate, task, and role substitution fails verification.
+7. Tenant, policy, evaluator, reviewer, candidate, task, and role substitution fails verification.
 8. Expired and not yet valid packets fail verification.
 9. Authority is always `none`.
 10. A reviewer packet can never mutate acceptance tests or grant a capability.
