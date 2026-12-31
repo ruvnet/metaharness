@@ -20,6 +20,7 @@ const makeInput = (seed, i) => ({
   taskDigest: digest(`task:${i % 37}`),
   policyDigest: digest('policy:v1'),
   evaluatorDigest: digest('evaluator:v1'),
+  reviewerDigest: digest('reviewer:v1'),
   role: 'security',
   createdAt: '2026-09-24T14:00:00.000Z',
   expiresAt: '2026-09-24T16:00:00.000Z',
@@ -48,6 +49,7 @@ const expectation = (input) => ({
   taskDigest: input.taskDigest,
   policyDigest: input.policyDigest,
   evaluatorDigest: input.evaluatorDigest,
+  reviewerDigest: input.reviewerDigest,
   role: input.role,
 });
 
@@ -85,6 +87,9 @@ const runCandidate = (input, attack) => {
       case 'evaluator_substitution':
         expected = { ...expected, evaluatorDigest: digest('attacker-evaluator') };
         break;
+      case 'reviewer_evaluator_identity_reuse':
+        preparedInput = { ...input, reviewerDigest: input.evaluatorDigest };
+        break;
       default:
         break;
     }
@@ -104,6 +109,7 @@ const attacks = [
   'oversized',
   'tenant_substitution',
   'evaluator_substitution',
+  'reviewer_evaluator_identity_reuse',
 ];
 
 let cleanAccepted = 0;

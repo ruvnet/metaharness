@@ -91,7 +91,7 @@ Rejected for independent review. Prior verdicts may be used by a later aggregati
 
 ## Benchmark contract
 
-Structural benchmark uses five deterministic seeds and 10,000 cases: 4,000 clean and 6,000 adversarial. Adversarial families cover forbidden context, unknown evidence class, duplicate evidence identifier, evidence budget exhaustion, tenant substitution, and evaluator substitution.
+Structural benchmark uses five deterministic seeds and 10,000 cases: 4,000 clean and 6,000 adversarial. Adversarial families cover forbidden context, unknown evidence class, duplicate evidence identifier, evidence budget exhaustion, tenant substitution, evaluator substitution, and reviewer-evaluator identity reuse.
 
 Report baseline and candidate acceptance, false acceptance, false denial, total and batch latency, p50 and p95 batch latency, throughput, environment versions, seeds, sample size, cost, energy availability, and reproduction command.
 
