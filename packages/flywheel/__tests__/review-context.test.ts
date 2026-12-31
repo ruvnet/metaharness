@@ -19,6 +19,7 @@ const base = (): IndependentReviewInput => ({
   taskDigest: digest('task'),
   policyDigest: digest('policy'),
   evaluatorDigest: digest('evaluator'),
+  reviewerDigest: digest('reviewer'),
   role: 'security',
   createdAt: '2026-09-24T14:00:00.000Z',
   expiresAt: '2026-09-24T15:00:00.000Z',
@@ -35,6 +36,7 @@ const expectation = (): ReviewPacketExpectation => ({
   taskDigest: digest('task'),
   policyDigest: digest('policy'),
   evaluatorDigest: digest('evaluator'),
+  reviewerDigest: digest('reviewer'),
   role: 'security',
 });
 
@@ -93,7 +95,7 @@ describe('independent review context', () => {
     });
   });
 
-  it('rejects tenant, policy, evaluator, role, and candidate substitution', () => {
+  it('rejects tenant, policy, evaluator, reviewer, role, and candidate substitution', () => {
     const packet = prepareIndependentReviewPacket(base());
     const now = '2026-09-24T14:30:00.000Z';
 
@@ -102,10 +104,28 @@ describe('independent review context', () => {
       ['candidateDigest', digest('other-candidate')],
       ['policyDigest', digest('other-policy')],
       ['evaluatorDigest', digest('other-evaluator')],
+      ['reviewerDigest', digest('other-reviewer')],
       ['role', 'release'],
     ] as const) {
       expect(verifyIndependentReviewPacket(packet, { ...expectation(), [field]: value }, now).ok).toBe(false);
     }
+  });
+
+  it('fails closed when the reviewer is bound to the same identity as the evaluator it reviews', () => {
+    const sameIdentity = { ...base(), reviewerDigest: digest('evaluator') };
+    expect(() => prepareIndependentReviewPacket(sameIdentity)).toThrow(
+      /reviewer identity must differ from evaluator identity/,
+    );
+  });
+
+  it('rejects a reviewerDigest getter that would swap identities after the evaluator check', () => {
+    const input = base() as unknown as Record<string, unknown>;
+    let reads = 0;
+    Object.defineProperty(input, 'reviewerDigest', {
+      enumerable: true,
+      get: () => (reads++ < 2 ? digest('reviewer') : digest('evaluator')),
+    });
+    expect(() => prepareIndependentReviewPacket(input)).toThrow(/enumerable data property/);
   });
 
   it('rejects expired and not yet valid packets', () => {

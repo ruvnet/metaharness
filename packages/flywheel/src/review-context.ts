@@ -42,6 +42,15 @@ export interface IndependentReviewInput {
   taskDigest: string;
   policyDigest: string;
   evaluatorDigest: string;
+  /**
+   * Caller-supplied bound identity for THIS review, rejected when equal to `evaluatorDigest`.
+   * Proves only that the two opaque strings differ — like `evaluatorDigest`, it is not an
+   * authenticated model/provider identity, so two distinct digests can still name the same
+   * underlying model family. It closes the literal-reuse case only; it does not by itself
+   * establish the behavioral independence a production runner's reviewer-selection policy
+   * must still provide.
+   */
+  reviewerDigest: string;
   role: ReviewRole;
   createdAt: string;
   expiresAt: string;
@@ -62,6 +71,7 @@ export interface ReviewPacketExpectation {
   taskDigest: string;
   policyDigest: string;
   evaluatorDigest: string;
+  reviewerDigest: string;
   role: ReviewRole;
 }
 
@@ -78,6 +88,7 @@ const INPUT_KEYS = new Set([
   'taskDigest',
   'policyDigest',
   'evaluatorDigest',
+  'reviewerDigest',
   'role',
   'createdAt',
   'expiresAt',
@@ -233,6 +244,15 @@ function normalizeInput(value: unknown): IndependentReviewInput {
   const expiresAt = requireTimestamp(raw.expiresAt, 'expiresAt');
   if (Date.parse(expiresAt) <= Date.parse(createdAt)) fail('expiresAt must be later than createdAt');
 
+  const evaluatorDigest = requireDigest(raw.evaluatorDigest, 'evaluatorDigest');
+  const reviewerDigest = requireDigest(raw.reviewerDigest, 'reviewerDigest');
+  // Narrow structural floor, not the independence guarantee itself (arXiv:2612.05742,
+  // 2026-12, finds correlated errors persist even across distinct model providers): a
+  // packet cannot be minted or verified when the caller reuses one identity string for
+  // both roles. Fail closed on literal reuse; real reviewer diversity is a runner policy
+  // concern this schema cannot, by itself, prove.
+  if (reviewerDigest === evaluatorDigest) fail('reviewer identity must differ from evaluator identity');
+
   return {
     reviewId: requireToken(raw.reviewId, 'reviewId'),
     runId: requireToken(raw.runId, 'runId'),
@@ -240,7 +260,8 @@ function normalizeInput(value: unknown): IndependentReviewInput {
     candidateDigest: requireDigest(raw.candidateDigest, 'candidateDigest'),
     taskDigest: requireDigest(raw.taskDigest, 'taskDigest'),
     policyDigest: requireDigest(raw.policyDigest, 'policyDigest'),
-    evaluatorDigest: requireDigest(raw.evaluatorDigest, 'evaluatorDigest'),
+    evaluatorDigest,
+    reviewerDigest,
     role: role as ReviewRole,
     createdAt,
     expiresAt,
@@ -266,8 +287,11 @@ function digestPacket(packet: Omit<IndependentReviewPacket, 'packetDigest'>): st
  * Build a deterministic evidence-only packet for an independent reviewer.
  *
  * The input schema intentionally has no fields for worker reasoning, peer messages,
- * prior verdicts, reward history, shared scratchpads, or reviewer identity. Unknown
- * fields fail closed. Evidence is content addressed and the packet carries no authority.
+ * prior verdicts, reward history, shared scratchpads, or a peer reviewer's identity.
+ * `reviewerDigest` binds only this packet's own reviewer and must differ from
+ * `evaluatorDigest` — it is a caller-verified binding, not evidence exposed to the
+ * reviewer. Unknown fields fail closed. Evidence is content addressed and the packet
+ * carries no authority.
  */
 export function prepareIndependentReviewPacket(raw: unknown): IndependentReviewPacket {
   const input = normalizeInput(raw);
@@ -306,6 +330,7 @@ export function verifyIndependentReviewPacket(
       ['taskDigest', normalized.taskDigest],
       ['policyDigest', normalized.policyDigest],
       ['evaluatorDigest', normalized.evaluatorDigest],
+      ['reviewerDigest', normalized.reviewerDigest],
       ['role', normalized.role],
     ];
     for (const [key, actual] of checks) {
