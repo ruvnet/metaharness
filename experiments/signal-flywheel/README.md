@@ -43,13 +43,20 @@ seeded; no `Date.now()`/`Math.random()` anywhere in a measured path).
 Lift curve (holdout `primary` = seam-fed darwin `finalScore`; anchor = frozen
 suite the wheel never optimizes against):
 
-| gen | mutation                 | primary  | Δ         | anchor   | noopRate | costPerWin |
-|-----|--------------------------|----------|-----------|----------|----------|------------|
-| 0   | (root: 0/scatter/shallow/off) | 0.330911 | —    | 0.330580 | 1.000000 | — (0 wins) |
-| 1   | `toolOrder → grounded`   | 0.330967 | +0.000056 | 0.332837 | 0.416667 | — (0 wins) |
-| 2   | `contextDepth → deep`    | 0.897456 | +0.566489 | 0.627526 | 0.000000 | 7.636364   |
-| 3   | `retryLimit → 1`         | 0.944356 | +0.046900 | 0.931884 | 0.000000 | 7.583333   |
-| 4   | `batchMode → on`         | 0.972386 | +0.028030 | 0.944352 | 0.000000 | 5.460000   |
+| gen | mutation                 | primary  | Δ         | anchor   | noopRate | costPerWin | poolSize |
+|-----|--------------------------|----------|-----------|----------|----------|------------|----------|
+| 0   | (root: 0/scatter/shallow/off) | 0.330911 | —    | 0.330580 | 1.000000 | — (0 wins) | —        |
+| 1   | `toolOrder → grounded`   | 0.330967 | +0.000056 | 0.332837 | 0.416667 | — (0 wins) | 1        |
+| 2   | `contextDepth → deep`    | 0.897456 | +0.566489 | 0.627526 | 0.000000 | 7.636364   | **2**    |
+| 3   | `retryLimit → 1`         | 0.944356 | +0.046900 | 0.931884 | 0.000000 | 7.583333   | 1        |
+| 4   | `batchMode → on`         | 0.972386 | +0.028030 | 0.944352 | 0.000000 | 5.460000   | **2**    |
+
+`poolSize` (new field, ADR-326) is `selectionPoolSize` off the committed lineage commit: of the 4
+levers tried that generation, how many individually cleared the frozen gate before the highest-`primary`
+one among them was picked as the winner. gen-2 and gen-4 — including the single largest lift in this
+whole run, +0.566489 — were picked from a tied field of **2** gate-passers on the SAME holdout used to
+score them, not a lone comparison; gen-1 and gen-3 had exactly one gate-passer, so no selection happened
+there. See [Winner's-curse exposure](#winners-curse-exposure-adr-319) below.
 
 Root → final primary: **0.330911 → 0.972386 (×2.938512)**; final policy
 `{retryLimit: 1, toolOrder: grounded, contextDepth: deep, batchMode: on}`.
@@ -83,6 +90,37 @@ candidate — including `retryLimit → 1` at a higher primary and lower cost �
 was rejected with `noop_rate_not_improved`. That lockout was the bug #306
 fixed; this bundle was regenerated under the fixed default gate (new
 `gate_fingerprint`).
+
+## Winner's-curse exposure (ADR-326)
+
+`runFlywheelGenerations` picks each generation's winner as the highest-`primary`
+candidate among every candidate that individually cleared the frozen gate on
+the SAME holdout — an argmax over a same-suite comparison. Wang & Qi
+(arXiv:2610.27465 §D, NeurIPS 2026 AgenticOS workshop) measure exactly this
+shape on a real agent platform and find, at their scale, a winner's-curse
+component of **+0.11** (95% task-resampling-bootstrap CI `[−0.08, 0.33]`,
+**not significant at p=0.13** — their own result is suggestive, not proven) on top of a
+common-to-every-candidate training/test gap of +0.09: "the extra gain of the
+candidate that was picked because it scored best on training."
+
+This run makes the analogous quantity visible rather than claiming to correct
+it: every promoted commit now carries `selectionPoolSize` — the count in the
+new `poolSize` column above — sealed into its signed receipt and checked by
+`verify.mjs`/`verifyReplayBundle`'s existing `sealedFieldsAuthentic` check, so
+it cannot be edited post-hoc without the signing key. gen-2's +0.566489 (this
+run's single largest, curve-defining lift) and gen-4's +0.028030 were both
+argmax picks over 2 gate-passing levers on the selection suite; gen-1's and
+gen-3's were not (pool size 1, nothing to select among). **This does not mean
+gen-2's real lift is smaller** — the synthetic domain has no noise, so there
+is no sampling variance here for a winner's curse to act on, and a rerun is
+byte-identical (`run.mjs --check`). It means: in a domain WITH noise (any real
+evaluator), a reader should not treat a `poolSize ≥ 2` generation's `Δ` as an
+unbiased single comparison, the same way `noopRate`/`costPerWin` are frozen by
+the gate but `primary` itself only gets a survival check (the anchor), never a
+confirmatory re-measurement. The paper's own recommended corrections —
+promoting on the lower end of a confidence interval instead of the best
+training score (Thomas et al., 2015) and/or an Efron-style selection-bias
+correction — are NOT implemented here; they are **next steps**, not claimed.
 
 ## Reproduce
 
@@ -128,3 +166,11 @@ all numbers *reported* by the runner are rounded to 6 decimals.)
   call. The first committed run's post-gen-2 all-reject plateau was the
   no-op-floor lockout fixed in #306/#307, not a property of the domain (see
   History above).
+- **The selection-pool disclosure (ADR-326) is deterministic here, so it
+  proves nothing about the magnitude of winner's-curse bias on THIS run** —
+  the simulator has no sampling noise, so `poolSize ≥ 2` at gen-2/gen-4 cannot
+  by itself be cashed out as "the real lift is smaller than reported" in a
+  noiseless domain. It demonstrates the plumbing (the field is computed,
+  sealed, replay-checked, and non-zero on real multi-candidate generations in
+  this repo's own flagship evidence artifact), not a live measurement of the
+  bias itself. See [Winner's-curse exposure](#winners-curse-exposure-adr-319).

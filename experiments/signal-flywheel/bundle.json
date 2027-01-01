@@ -1,4 +1,5 @@
 {
+  "promotion_mode": "research",
   "data_source": "SYNTHETIC",
   "root_id": "root",
   "chain": [
@@ -16,6 +17,7 @@
       "anchorScore": 0.944352,
       "verdict": "PROMOTED",
       "failureReasons": [],
+      "selectionPoolSize": 2,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -40,10 +42,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3"
           ],
-          "generation": 4
+          "generation": 4,
+          "selectionPoolSize": 2
         },
-        "signature": "tphALhHoHb/rmkiaqcvEvFfqPaNqcThEkb3nuMx+0HCLhpTLj8SEQWQCvbbNzalI9YUS7aHQIuDaCJQtW7o4DA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "spPCLA2ljJKAijDR8/5p/LC+L/c0I/Ahu1zrWmnzlGoHl87pmVfnh5BNIA9qyHZJzKhfbeGRXUiDHTO5eeZJAw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen4",
@@ -74,6 +77,7 @@
       "anchorScore": 0.931884,
       "verdict": "PROMOTED",
       "failureReasons": [],
+      "selectionPoolSize": 1,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -98,10 +102,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2"
           ],
-          "generation": 3
+          "generation": 3,
+          "selectionPoolSize": 1
         },
-        "signature": "inlVX6kW0UM0kxq/m86Y8vlvNPCprnPG5oe9QB74SYRIjsz0NrAmOd55kmZKWY01iTmSGiaf5eBIGmhDPwa5CA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "tuOZ8AAIHi5eIlCe+CosSuaM7FlYBdPbLqu5URDatYPhFEXFLxgtVCul6kLb20HrQVEICPbp2hedjfNaqnMZCQ==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen3",
@@ -132,6 +137,7 @@
       "anchorScore": 0.627526,
       "verdict": "PROMOTED",
       "failureReasons": [],
+      "selectionPoolSize": 2,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -156,10 +162,11 @@
           "parents": [
             "root__toolOrder_gen1"
           ],
-          "generation": 2
+          "generation": 2,
+          "selectionPoolSize": 2
         },
-        "signature": "NPO//gHJlc3knmRfPJPXsm4FhH/oA07Lkb99pTkM2hI8gNSHj4wKLuYeWwb60KdsjKuycNMXz1Uk9AW1uJUUBQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "x7lGA/iEVjNCMhCnnmhQf8tr2CxmIdcsBL6x6z87Re49v25S+jphlqN+daHcXlRPgyNiBavmEasI60PqQmdhCA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen2",
@@ -190,6 +197,7 @@
       "anchorScore": 0.332837,
       "verdict": "PROMOTED",
       "failureReasons": [],
+      "selectionPoolSize": 1,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -214,10 +222,11 @@
           "parents": [
             "root"
           ],
-          "generation": 1
+          "generation": 1,
+          "selectionPoolSize": 1
         },
-        "signature": "DrEtkk3NiPPlrcQQMuk3wMoDxbgNfmnEZAn6NfRhJxtGgvjSsXDdic58E5yf1jFtoKvLZm7ApLloBNuWs2eeCQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "fpd4STVk1Xer0I0atvourrizg7RkHxY4ARk2sBHmyXTwkCJ9w8d63KsyqKgosh3et6jPy9s6PZF4AWCgRlTXDA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen1",
@@ -248,8 +257,8 @@
           "kind": "root",
           "root": "root"
         },
-        "signature": "CuJ7xjoNqhcP+dyMLqAsMWqgeUxXQZNFZW7y0WHVnO7CxDQrjdWye1HIvX8dJP71U1t+G7cmFcf+WQhTTD3vDQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "R4MHsSdsAK0Hj3XJY3tm8rslF7bP6V3OFZxNVfFn6SPVbWf41YCauvZGJsuCdVMUBLkVlaOq0bP/SU2L65ieAg==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen0"
@@ -272,6 +281,7 @@
       "failureReasons": [
         "primary_regressed"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -298,10 +308,11 @@
           "parents": [
             "root"
           ],
-          "generation": 1
+          "generation": 1,
+          "selectionPoolSize": null
         },
-        "signature": "m7PewOO71lschVK5bzruJ8y+nUpC9zfNAj9+1xn2Jie4gfuKx5nAHixS1/irCRzhK4zBbTPu2wn8/k+/K5znDQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "GZYm7I8hN8fFNuUi9jNLgkrQo2cgCfU+nzqCbx58Cf6ZE22okk9BA7bmNGaXrrqPkBEw8mDyAXW2YnooH3dcAw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen1",
@@ -332,6 +343,7 @@
       "anchorScore": 0.332837,
       "verdict": "PROMOTED",
       "failureReasons": [],
+      "selectionPoolSize": 1,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -356,10 +368,11 @@
           "parents": [
             "root"
           ],
-          "generation": 1
+          "generation": 1,
+          "selectionPoolSize": 1
         },
-        "signature": "DrEtkk3NiPPlrcQQMuk3wMoDxbgNfmnEZAn6NfRhJxtGgvjSsXDdic58E5yf1jFtoKvLZm7ApLloBNuWs2eeCQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "fpd4STVk1Xer0I0atvourrizg7RkHxY4ARk2sBHmyXTwkCJ9w8d63KsyqKgosh3et6jPy9s6PZF4AWCgRlTXDA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen1",
@@ -392,6 +405,7 @@
       "failureReasons": [
         "noop_rate_not_improved"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -418,10 +432,11 @@
           "parents": [
             "root"
           ],
-          "generation": 1
+          "generation": 1,
+          "selectionPoolSize": null
         },
-        "signature": "yAgIoGN9HFjUpCBinsRpKamusroHfb+yOhL0WZTKeTbTGOD2eZdNFADrfBTl6c+dO+QOhvWW3fAV/KMKqR1BBg==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "h6C9+y/7I8+HVmRnerZK6tW2Pv+4gOP5YNuYtNl1ysb9HxHY/eVp0mz8FzDQrVmlgl+F5PoF1GoX/w4UEThICA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen1",
@@ -454,6 +469,7 @@
       "failureReasons": [
         "noop_rate_not_improved"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -480,10 +496,11 @@
           "parents": [
             "root"
           ],
-          "generation": 1
+          "generation": 1,
+          "selectionPoolSize": null
         },
-        "signature": "p9rnSjavxGbRy38tHRQW7PZcwVHgJbkGjni2mZnK8LlJypRk4hop0mx/b/F7EiR0/gzL7VL5CN4j+c7zDMWSBQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "0Nn9MRWoHv/jJiuTSnEXnSEW0H9iat6kKlDZ3oknhOsLpjTAeSMagIo2xJ6qFTymYrUrG9trny00V6boHRh7Dg==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen1",
@@ -514,6 +531,7 @@
       "anchorScore": null,
       "verdict": "REJECTED",
       "failureReasons": [],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -538,10 +556,11 @@
           "parents": [
             "root__toolOrder_gen1"
           ],
-          "generation": 2
+          "generation": 2,
+          "selectionPoolSize": null
         },
-        "signature": "TLHp3V4yCvqt081h5cpRsevRiIJO5fJJNn+pLp4ALc3YsN2IC0c2l7e2VhsyjpGy0GF4SGstyuxI7KlDpUl5Bw==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "mc2WJpNyZlhIxuhOIFHt84Z3tDMat1raJuqF758X9LypBY+T6vWFQsBH2gh3NVdOWGEoTVUREDVzjBwfJV4wDg==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen2",
@@ -575,6 +594,7 @@
         "primary_regressed",
         "noop_rate_not_improved"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -602,10 +622,11 @@
           "parents": [
             "root__toolOrder_gen1"
           ],
-          "generation": 2
+          "generation": 2,
+          "selectionPoolSize": null
         },
-        "signature": "78tpu351teD4//AD5GEN/Ce8YFxvdRTn1OrsyZ1rEFpxF0dlqnZ7crpaAZCZKWBVXxIxgb+Z2l9cxLjisGvNCg==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "NGkj+UuRWobkBu2s68KF0kwReUcNgCJE1fhdypR5b1JsNqTdZ3SKU5vYrv+mdX/Uz2hNmSwFYVOOixUVvUeuBg==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen2",
@@ -636,6 +657,7 @@
       "anchorScore": 0.627526,
       "verdict": "PROMOTED",
       "failureReasons": [],
+      "selectionPoolSize": 2,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -660,10 +682,11 @@
           "parents": [
             "root__toolOrder_gen1"
           ],
-          "generation": 2
+          "generation": 2,
+          "selectionPoolSize": 2
         },
-        "signature": "NPO//gHJlc3knmRfPJPXsm4FhH/oA07Lkb99pTkM2hI8gNSHj4wKLuYeWwb60KdsjKuycNMXz1Uk9AW1uJUUBQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "x7lGA/iEVjNCMhCnnmhQf8tr2CxmIdcsBL6x6z87Re49v25S+jphlqN+daHcXlRPgyNiBavmEasI60PqQmdhCA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen2",
@@ -696,6 +719,7 @@
       "failureReasons": [
         "noop_rate_not_improved"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -722,10 +746,11 @@
           "parents": [
             "root__toolOrder_gen1"
           ],
-          "generation": 2
+          "generation": 2,
+          "selectionPoolSize": null
         },
-        "signature": "FWEIA3PQoC5W349q9sfiIGs9fs6ackQFdVkqVhzfDFnfWJqWB4gLz+MkBzTytL4oe7gPrT+vMViwdt+llJ+OCw==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "TxSuET7ye/w7bKLdMqomle8/8tZJZSd5aWz+9QQ/8dbkeSmK2W3L5CKcuRS6axD0yoIKVhM+WLksoDC/AZU3DA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen2",
@@ -756,6 +781,7 @@
       "anchorScore": 0.931884,
       "verdict": "PROMOTED",
       "failureReasons": [],
+      "selectionPoolSize": 1,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -780,10 +806,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2"
           ],
-          "generation": 3
+          "generation": 3,
+          "selectionPoolSize": 1
         },
-        "signature": "inlVX6kW0UM0kxq/m86Y8vlvNPCprnPG5oe9QB74SYRIjsz0NrAmOd55kmZKWY01iTmSGiaf5eBIGmhDPwa5CA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "tuOZ8AAIHi5eIlCe+CosSuaM7FlYBdPbLqu5URDatYPhFEXFLxgtVCul6kLb20HrQVEICPbp2hedjfNaqnMZCQ==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen3",
@@ -818,6 +845,7 @@
         "noop_rate_not_improved",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -846,10 +874,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2"
           ],
-          "generation": 3
+          "generation": 3,
+          "selectionPoolSize": null
         },
-        "signature": "tFmnnxghQL+s31nBL1SKuP8U3Ea/E6ua8vBDmYwn0QsQ8xEIq1If1AzTx52t4UbGrgtHZYgEit4aC1yhOfqzCA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "XC8+mnPVu+CT6Inzp3nEBgTtufLyn7qMusGaBY2Ohtc3WzedLsqFMSkTchotKADsqBkdYRLXh9FMVfnwoAdJBg==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen3",
@@ -884,6 +913,7 @@
         "noop_rate_not_improved",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -912,10 +942,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2"
           ],
-          "generation": 3
+          "generation": 3,
+          "selectionPoolSize": null
         },
-        "signature": "lLfsB5slKCbdAJsUAq8Ny2eLvfI3YvkppxmdJM9cb1tuC90VUDiH8r7GSX/agam5HiXKu31HD+OiDlhV3lw3BA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "rtcLeUtaGbiSxdB4Lf7DqlD6DuSg9YMRL7mLvPe74OsbLDDZwcNfvYlh2Ky56ItSffNGEWuts+2+T29E6jzhBg==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen3",
@@ -948,6 +979,7 @@
       "failureReasons": [
         "primary_regressed"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -974,10 +1006,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2"
           ],
-          "generation": 3
+          "generation": 3,
+          "selectionPoolSize": null
         },
-        "signature": "jhZ8wVdK1cx75x6mqHN/LXtkAyJFp8RyFwq0KHDeIj5HM4Vn67OnHXM/05Ywgf1bmD8KKvYJn7tPdIdUCdH6DQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "l7YhWsqkoTIIU0L7w8pdjK+8WmwfHAKTAB3OvXHSR4TdQnjnWt2wb27thzG3tTc7jmcFx4ZC3/PMSBxqqQcNBw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen3",
@@ -1008,6 +1041,7 @@
       "anchorScore": null,
       "verdict": "REJECTED",
       "failureReasons": [],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1032,10 +1066,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3"
           ],
-          "generation": 4
+          "generation": 4,
+          "selectionPoolSize": null
         },
-        "signature": "nTfdnahfolp7sCFYu04ITRCLMm+whpfdWLjkDtbLBldmi7y9eUDgDGeNuNiUIcG3KNb2A9EdFfIH3b9L0SZlCg==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "b7mNj802rTPw3Qp2eh7oAE/DagCmIxj+b1q6GRgS/zPUFuBFhRto1j3qdVx4HI29W18glP6d7oksfHLER+sgCw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen4",
@@ -1070,6 +1105,7 @@
         "noop_rate_not_improved",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1098,10 +1134,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3"
           ],
-          "generation": 4
+          "generation": 4,
+          "selectionPoolSize": null
         },
-        "signature": "oGUS6QTZJKyJFx9urjYRdSB38rVEWOWj/hySVBqcg3JKJcAIw3fYuJqHM2Q5jfRXgAd7bMC+YFepvu1WLet7Bg==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "JMkFcY6KlBsaIp3pGB7sgmnVo6tw3/azWsPyXCL+UJHOyZOY+LJRYPFT4EZCbUSA0DBRgd66oAImWVxOOWjjBQ==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen4",
@@ -1134,6 +1171,7 @@
       "failureReasons": [
         "primary_regressed"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1160,10 +1198,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3"
           ],
-          "generation": 4
+          "generation": 4,
+          "selectionPoolSize": null
         },
-        "signature": "DCfaMAwsY5XIXUSVcY4dFmm/4oLwYBcCUf7w2S14bXl3HcGzngrM8wPAcyKL1MiSD6jhON7zExROhelSgleDBA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "YZ6bLwJakoRaDC0MVAIwfx7dYCKuLV0j/X/14sMyG+soon2Nx/3gFi3FnqznSKLjnLqZPBoNRHbb44pmVx5ACA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen4",
@@ -1194,6 +1233,7 @@
       "anchorScore": 0.944352,
       "verdict": "PROMOTED",
       "failureReasons": [],
+      "selectionPoolSize": 2,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1218,10 +1258,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3"
           ],
-          "generation": 4
+          "generation": 4,
+          "selectionPoolSize": 2
         },
-        "signature": "tphALhHoHb/rmkiaqcvEvFfqPaNqcThEkb3nuMx+0HCLhpTLj8SEQWQCvbbNzalI9YUS7aHQIuDaCJQtW7o4DA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "spPCLA2ljJKAijDR8/5p/LC+L/c0I/Ahu1zrWmnzlGoHl87pmVfnh5BNIA9qyHZJzKhfbeGRXUiDHTO5eeZJAw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen4",
@@ -1256,6 +1297,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1284,10 +1326,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 5
+          "generation": 5,
+          "selectionPoolSize": null
         },
-        "signature": "uahR+M13sLf61LI9kyXjeZr+Z45oaRHTZvTSvwR0n+8VpkIWbODfoP6dqrbTtEYnPx6az6hXpDhSY8wIi0jECQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "LbA5USBMOwD9NgAXPzu0JdpBlQsO/lKMWUeBKHiVlCeihECOv6C7QewB2mN8d32j5XtQtgt6ke873lq8wipKBw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen5",
@@ -1322,6 +1365,7 @@
         "noop_rate_not_improved",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1350,10 +1394,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 5
+          "generation": 5,
+          "selectionPoolSize": null
         },
-        "signature": "ohtMVbj3VIsFCD3iq29u9J3Wnuvv2qckhkbPZ28S0Uod6P1XIWryMcwT+GiUWQXncu5qN7OwtYFmLH039sbVCQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "cGwLFXUf5t2AxktvWx9X6cZBkKQeCkQYJJBuDR+4CSl7hsA4U4Xs6gV5KyPE0nEUhqJfjC3vGHisjuQh+MddAQ==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen5",
@@ -1388,6 +1433,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1416,10 +1462,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 5
+          "generation": 5,
+          "selectionPoolSize": null
         },
-        "signature": "N96E8cBhhdfrStm3i2H8ikiikZBH5x4RomvzT+q7sjDYGhBsAdcPC1rZ3+r3N2wTS2fuAPAVi/Pin3IEZevpBA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "dEtR3Des4tFtARkMkkzQV7lJteg3X3Kezlb+/89ePdm4Yz11EqkNvtTLTu+I4sK7x5lzh7QIg83zU5RJIsy4BA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen5",
@@ -1454,6 +1501,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1482,10 +1530,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 5
+          "generation": 5,
+          "selectionPoolSize": null
         },
-        "signature": "/ViyInrm2byoF1taUAOJ3U6Y/syarS1BObCtiu/AcHqHyrZI4Qj0VZUf6xeANld+Lcv+xmaPJ2FaqSjynOsIBw==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "905leOU5J3DByk/q5I5w28HZuB+lzfh/2CGgA9OOs2nk+cfh/mk6H1qBByJ+GMRaxG+k9ciHIepzPbsfB6FUCQ==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen5",
@@ -1520,6 +1569,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1548,10 +1598,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 6
+          "generation": 6,
+          "selectionPoolSize": null
         },
-        "signature": "9ZHJ/gsy5OTQKwsAZY1slANIARFYGhOGoUcN8ffF0dMQ2JCmi0YsIX5clhXGmarpMUPOAMq042I1wiBBQ368Ag==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "xzR3f2zy2oXFX04ISo30FKKK85IGQpZc52wW6cfIEMiEX93+y0X0cE6xgz3/YFlS3gvvtohxVenJqvXCeeJzDw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen6",
@@ -1586,6 +1637,7 @@
         "noop_rate_not_improved",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1614,10 +1666,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 6
+          "generation": 6,
+          "selectionPoolSize": null
         },
-        "signature": "F3dGc/UK9/ZcIUirUmzFp+rOKNjzDzkuCa/xh9J+GRnHHYRsD4oNxc2KCLWrE22tbtUozz0Fn/72R5B8qJHpBw==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "lncUe1a8cc57y/XLKOoVhXUB+KsoXVBC0FYVBfriEOPGap6GaT5NiqT5fLJiXZ0NtJ/2UCdYse12ZU8VgrO6CA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen6",
@@ -1652,6 +1705,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1680,10 +1734,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 6
+          "generation": 6,
+          "selectionPoolSize": null
         },
-        "signature": "cK7RKhJMa80zD40QTsCEgWtJLo3Hz5loFr7sFsTaV9rHsMOjZQaZZt06Ydur2SWh1p37EUhnUdiSzFrxVqh0BQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "CqzIFwOnBsqC9G188pRDfvjYVCP/n8OYU3KY0Eh3H549X3bl3oUnkQYVWbjI8ANjSL0QiBZmG5eZXJNlnDu4CA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen6",
@@ -1718,6 +1773,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1746,10 +1802,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 6
+          "generation": 6,
+          "selectionPoolSize": null
         },
-        "signature": "6v5VnpEUQ6zX5aaJiHNESrM38EeHQdFCwkNSZm0XyhD8VE1curHXq2pBQ7LnAgaMJ7mXGiOscuf54+3YLrBIBA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "WojG7VGm224N0TzUKut1eeatKogt64hFQoIhHJZblGrBH+Ub0ThV/LYX0SjmVkirDV2whEeZOBNMAXTe2Dn2Cw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen6",
@@ -1784,6 +1841,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1812,10 +1870,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 7
+          "generation": 7,
+          "selectionPoolSize": null
         },
-        "signature": "LJvow0ziuoJVTGImgNRUdizhIq1UvWmv2kA2ootWI8/0SCMoxB0npmhw2WSJdnD4zzCaJrktNsCnU84vwPHbBA==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "QGOLiw7HxihA4T71VzcUKHpSwSzB+qyuJIdjXOYGWLNq/FvqdS0gkeu/Zz2STMUJp/gZkpcsSPGBpr0oIS5bAw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen7",
@@ -1850,6 +1909,7 @@
         "noop_rate_not_improved",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1878,10 +1938,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 7
+          "generation": 7,
+          "selectionPoolSize": null
         },
-        "signature": "49FCiQ4hndW+1XvJR/OKx8YGdxg9EvJnkRmoG6Sl7bWVs4UKd6QGb5O5CEkz+MYw7sqNosvUGAfD7uYD6boDAQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "d02rnAt3KCXWW0xMbx1JLN8RD/y1v8HlB7AdCZBbfM0ri7yR/rB9h4QVh9QV6P04op3YNGMOGrQhFjRazoGVBQ==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen7",
@@ -1916,6 +1977,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -1944,10 +2006,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 7
+          "generation": 7,
+          "selectionPoolSize": null
         },
-        "signature": "wmdQklhvhKgUJaGV6c67uqy4AeyjksQHibPhY16poS3yp/VQxRqxHva0jEFlPHF6lLGZlxJW2eHZUXifsbWVDg==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "Dv2pJuIOkSFwuJvWjbkSzj2Qn/FyusvAieZ559AYg7W1hNM/EZ9moB2rAdROJVBf2dwB1BsO+JY+JMZTEcs3CA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen7",
@@ -1982,6 +2045,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -2010,10 +2074,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 7
+          "generation": 7,
+          "selectionPoolSize": null
         },
-        "signature": "9H2dFZsCMLuCPXYFFwJFusePVBKFDHDBfXaGkJULkmQzypy/xQCSXwgUmjncI2JlnkLbDZHhTAbi9U07lKdwBw==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "rro91vYdSAALyxvLRQ60mKoY5MQrkByulo6nqu1bCxG+HgPKm6/b3+68NVkoPoA24tQInuPc6//ZszqiDyA+Bg==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen7",
@@ -2048,6 +2113,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -2076,10 +2142,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 8
+          "generation": 8,
+          "selectionPoolSize": null
         },
-        "signature": "IHppOrMk7KvRtWHPky1+VHeNV/fYWQoTaewBSeBnZXrfmlswcYHUbeoKww8Vpyaassx6kVcQAoc2E5oUzOQxAg==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "Ipnrq/71eDx4+6fSsF/6TDsczZ9COyVDE/L8IOpcBxoB1ljfWgWttfl1M6X0Y+KpKGLLfjtpxiTDZJyKD6qgDw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen8",
@@ -2114,6 +2181,7 @@
         "noop_rate_not_improved",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -2142,10 +2210,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 8
+          "generation": 8,
+          "selectionPoolSize": null
         },
-        "signature": "zJA/J1jsRXMOL95bCfcTOo17yC2ljNdV5EggXkv9vADeIGe3BKoNLp6kkkeaMG2T1wZ111U87avPNTWSExasDg==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "0hCOZC9Ki41tY18ANu1pJrJyMnasFWV6SbihUlsw+rwp5Z1H/cN2BiRZHCRmcnZHx33x+uShcuGug8x/iBusAQ==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen8",
@@ -2180,6 +2249,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -2208,10 +2278,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 8
+          "generation": 8,
+          "selectionPoolSize": null
         },
-        "signature": "SQiCTpLY+Tfn+PIco5vY/I2j1UMvHcOFn5gBRMWBqZvsIOOkPDa5UAPAQ8wQ7CtkS42Iol/gzoVJZcJdf1f9CQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "VPNsQ2Fwwxa8aZrqdEWFExMXqpdVr2hiccJo5QFJAnTAcK0kN29tgU0hX21vYjW1MX8iMZqqbpc0TJWqrOXgDA==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen8",
@@ -2246,6 +2317,7 @@
         "no_improvement_at_noop_floor",
         "cost_per_win_worsened"
       ],
+      "selectionPoolSize": null,
       "receipt": {
         "payload": {
           "kind": "candidate",
@@ -2274,10 +2346,11 @@
           "parents": [
             "root__toolOrder_gen1__contextDepth_gen2__retryLimit_gen3__batchMode_gen4"
           ],
-          "generation": 8
+          "generation": 8,
+          "selectionPoolSize": null
         },
-        "signature": "D2W2x4c6bm67iPSfq46TKkIEf6tRSSYULanE+MAL9PTml6AM8b1xtUrHFzVGGknLK0JczbD0tLjWKZcYAjJBCQ==",
-        "publicKey": "MCowBQYDK2VwAyEAoT94MEg7syZidHY5R06f783oaBf7lfXURsJJfq+rm9Y=",
+        "signature": "1FYI7366Na2MU98IjsGJTksto/qTvac6MIeEPu+SuxpDXr2PGqhv07+hswKIPtaG/odzcDwYgPmzylk7tsuqDw==",
+        "publicKey": "MCowBQYDK2VwAyEAeOboC1jOMo081VkjjxHOKsHdkQ2Mx90cJWJ6piUci4g=",
         "alg": "ed25519"
       },
       "createdAt": "SYNTHETIC#gen8",
@@ -2300,31 +2373,36 @@
       "generation": 0,
       "primary": 0.330911,
       "delta": 0,
-      "anchor": 0.33058
+      "anchor": 0.33058,
+      "selectionPoolSize": null
     },
     {
       "generation": 1,
       "primary": 0.330967,
       "delta": 0.000056000000000000494,
-      "anchor": 0.332837
+      "anchor": 0.332837,
+      "selectionPoolSize": 1
     },
     {
       "generation": 2,
       "primary": 0.897456,
       "delta": 0.566489,
-      "anchor": 0.627526
+      "anchor": 0.627526,
+      "selectionPoolSize": 2
     },
     {
       "generation": 3,
       "primary": 0.944356,
       "delta": 0.04689999999999994,
-      "anchor": 0.931884
+      "anchor": 0.931884,
+      "selectionPoolSize": 1
     },
     {
       "generation": 4,
       "primary": 0.972386,
       "delta": 0.02803,
-      "anchor": 0.944352
+      "anchor": 0.944352,
+      "selectionPoolSize": 2
     }
   ],
   "gate_fingerprint": "c5942e7c9bf8f28fe7af47a6ec3887d11eeb3f8c8e8601cc6a7a54969ea0b981",

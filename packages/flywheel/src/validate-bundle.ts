@@ -30,6 +30,13 @@ function isFiniteBoundedNumber(x: unknown): x is number {
 function isFiniteBoundedOrNull(x: unknown): x is number | null {
   return x === null || isFiniteBoundedNumber(x);
 }
+/** Like {@link isFiniteBoundedOrNull}, but also accepts `undefined` — for a field (ADR-326
+ *  `selectionPoolSize`) that is optional at the type level for backward compatibility with a bundle
+ *  signed before the field existed, but when PRESENT must be a real number or `null`, never e.g. an
+ *  object or a non-finite value smuggled past the signature check. */
+function isFiniteBoundedOrNullOrAbsent(x: unknown): x is number | null | undefined {
+  return x === undefined || isFiniteBoundedOrNull(x);
+}
 function isPlainObject(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
 }
@@ -68,6 +75,9 @@ function validateLineageCommit(c: unknown, path: string, errors: string[]): void
   }
   if (!isFiniteBoundedNumber(o.primaryDelta)) errors.push(`${path}.primaryDelta: expected a finite, bounded number`);
   if (!isFiniteBoundedOrNull(o.anchorScore)) errors.push(`${path}.anchorScore: expected a finite, bounded number or null`);
+  if (!isFiniteBoundedOrNullOrAbsent(o.selectionPoolSize)) {
+    errors.push(`${path}.selectionPoolSize: expected a finite, bounded number, null, or absent`);
+  }
   if (o.verdict !== 'ROOT' && o.verdict !== 'PROMOTED' && o.verdict !== 'REJECTED') {
     errors.push(`${path}.verdict: expected one of ROOT | PROMOTED | REJECTED`);
   }
@@ -87,6 +97,9 @@ function validateLiftPoint(p: unknown, path: string, errors: string[]): void {
   if (!isFiniteBoundedNumber(o.primary)) errors.push(`${path}.primary: expected a finite, bounded number`);
   if (!isFiniteBoundedNumber(o.delta)) errors.push(`${path}.delta: expected a finite, bounded number`);
   if (!isFiniteBoundedOrNull(o.anchor)) errors.push(`${path}.anchor: expected a finite, bounded number or null`);
+  if (!isFiniteBoundedOrNullOrAbsent(o.selectionPoolSize)) {
+    errors.push(`${path}.selectionPoolSize: expected a finite, bounded number, null, or absent`);
+  }
 }
 
 /** Validates a parsed JSON value as a well-typed, finite, bounded `ReplayBundle` — fail-closed: any

@@ -70,6 +70,45 @@ describe('validateReplayBundle — non-finite numerics (NaN / Infinity)', () => 
   });
 });
 
+describe('validateReplayBundle — selectionPoolSize (ADR-326)', () => {
+  it('accepts a bundle where selectionPoolSize is absent entirely (pre-ADR-326 shape)', () => {
+    expect(validateReplayBundle(validBundle()).valid).toBe(true); // validBundle() never sets it
+  });
+  it('accepts selectionPoolSize: null on a LineageCommit and a LiftPoint', () => {
+    const b = validBundle();
+    (b.chain[0] as Record<string, unknown>).selectionPoolSize = null;
+    (b.lift_curve[0] as Record<string, unknown>).selectionPoolSize = null;
+    expect(validateReplayBundle(b).valid).toBe(true);
+  });
+  it('accepts a finite non-negative selectionPoolSize on a LineageCommit and a LiftPoint', () => {
+    const b = validBundle();
+    (b.chain[0] as Record<string, unknown>).selectionPoolSize = 4;
+    (b.lift_curve[0] as Record<string, unknown>).selectionPoolSize = 4;
+    expect(validateReplayBundle(b).valid).toBe(true);
+  });
+  it('rejects an object masquerading as selectionPoolSize on a LineageCommit', () => {
+    const b = validBundle();
+    (b.chain[0] as Record<string, unknown>).selectionPoolSize = { evil: true };
+    const r = validateReplayBundle(b);
+    expect(r.valid).toBe(false);
+    expect(r.errors.some((e) => e.includes('chain[0].selectionPoolSize'))).toBe(true);
+  });
+  it('rejects a numeric-looking string for selectionPoolSize on a LiftPoint', () => {
+    const b = validBundle();
+    (b.lift_curve[0] as Record<string, unknown>).selectionPoolSize = '4';
+    const r = validateReplayBundle(b);
+    expect(r.valid).toBe(false);
+    expect(r.errors.some((e) => e.includes('lift_curve[0].selectionPoolSize'))).toBe(true);
+  });
+  it('rejects NaN/Infinity for selectionPoolSize', () => {
+    const b = validBundle();
+    (b.chain[0] as Record<string, unknown>).selectionPoolSize = NaN;
+    const r = validateReplayBundle(b);
+    expect(r.valid).toBe(false);
+    expect(r.errors.some((e) => e.includes('chain[0].selectionPoolSize'))).toBe(true);
+  });
+});
+
 describe('validateReplayBundle — oversized numerics', () => {
   it('rejects a numeric field far outside any plausible domain (1e300)', () => {
     const b = validBundle();

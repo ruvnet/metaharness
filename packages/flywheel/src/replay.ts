@@ -248,6 +248,9 @@ export function verifyReplayBundle(
     failureReasons: (c) => c.failureReasons,
     parents: (c) => c.parents,
     generation: (c) => c.generation,
+    // Winner's-curse disclosure (ADR-326, arXiv:2610.27465 §D) — additive: only checked when a payload
+    // opts in, so it is a no-op for every bundle signed before this field existed.
+    selectionPoolSize: (c) => c.selectionPoolSize ?? null,
   };
   let sealedFieldsAuthentic = true;
   {

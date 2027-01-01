@@ -377,3 +377,5 @@ If you are reading this with intent to start implementation, the gating ADR is *
 - [ADR 324: Experimental pairwise energy constraint module](./ADR-324-energy-constraint-module.md)
 
 - [ADR-325: Continual Self Improvement Memory for the MetaHarness optimizer](./ADR-325-continual-self-improvement-memory.md)
+
+- [ADR-326: Winner's-curse selection-pool disclosure in the flywheel lineage](./ADR-326-winners-curse-selection-pool-disclosure.md)

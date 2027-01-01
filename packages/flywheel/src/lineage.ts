@@ -38,16 +38,22 @@ export function computeLiftCurve(chain: LineageCommit[], rootPrimary: number): L
   let running = rootPrimary;
   for (const c of rootFirst) {
     if (c.verdict === 'ROOT') {
-      curve.push({ generation: c.generation, primary: rootPrimary, delta: 0, anchor: c.anchorScore });
+      curve.push({ generation: c.generation, primary: rootPrimary, delta: 0, anchor: c.anchorScore, selectionPoolSize: null });
     } else {
       running += c.primaryDelta;
-      curve.push({ generation: c.generation, primary: running, delta: c.primaryDelta, anchor: c.anchorScore });
+      curve.push({
+        generation: c.generation, primary: running, delta: c.primaryDelta, anchor: c.anchorScore,
+        selectionPoolSize: c.selectionPoolSize ?? null,
+      });
     }
   }
   return curve;
 }
 
 /** Convenience: a single point (used when composing a curve incrementally). */
-export function liftPoint(generation: number, primary: number, delta: number, anchor: number | null): LiftPoint {
-  return { generation, primary, delta, anchor };
+export function liftPoint(
+  generation: number, primary: number, delta: number, anchor: number | null,
+  selectionPoolSize: number | null = null,
+): LiftPoint {
+  return { generation, primary, delta, anchor, selectionPoolSize };
 }

@@ -217,6 +217,11 @@ export async function runFlywheelGenerations(cfg: FlywheelConfig): Promise<Flywh
       const anchorScore = isWinner ? winnerAnchor : c === winner ? winnerAnchor : null;
       const verdict: 'PROMOTED' | 'REJECTED' = isWinner ? 'PROMOTED' : 'REJECTED';
       const failureReasons = isWinner ? [] : c === winner && !anchorSurvives ? ['anchor_regressed'] : c.reasons;
+      // Winner's-curse disclosure (arXiv:2610.27465 §D): how many candidates individually cleared the
+      // frozen gate this generation — the pool `primaryDelta` was selected as the max of. `null` (never
+      // `undefined`) on a REJECTED commit, mirroring `anchorScore`'s own present-but-null convention —
+      // so it is sealed unconditionally below, on every commit, not only the winner's.
+      const selectionPoolSize = isWinner ? promotable.length : null;
       const commit: LineageCommit = {
         id, generation: gen, parents: [parentId],
         // ADR-246 §2.1: an object-form proposer's summary (and rollback inverse) reaches the lineage
@@ -226,6 +231,7 @@ export async function runFlywheelGenerations(cfg: FlywheelConfig): Promise<Flywh
         anchorScore,
         verdict,
         failureReasons,
+        selectionPoolSize,
         // Sealed-field binding (ADR-254 addendum): baseline/candidate/anchor scores + failureReasons
         // enter the SIGNED payload too, not just the commit's unsigned fields below — otherwise a bundle
         // editor with no signing key can splice favorable scores onto a PROMOTED commit and
@@ -234,11 +240,14 @@ export async function runFlywheelGenerations(cfg: FlywheelConfig): Promise<Flywh
         // reattach two genuinely-signed, self-consistent commits into a fabricated multi-generation chain
         // by rewriting only their unsigned `parents`/`generation` — every per-commit check (id binding,
         // score re-gate) still passes because each commit is still bound to itself, but the CHAIN
-        // structure itself is undefended. See replay.ts's `sealedFieldsAuthentic` check.
+        // structure itself is undefended. See replay.ts's `sealedFieldsAuthentic` check. `selectionPoolSize`
+        // is sealed the same way (ADR-326), unconditionally (like `anchorScore`, not only when non-null):
+        // otherwise an editor could forge a false pool size onto a REJECTED commit undetected, even though
+        // nothing downstream reads it there today — the security claim should match what is actually true.
         receipt: cfg.signer.sign({
           kind: 'candidate', id, target: c.target, verdict, primaryDelta,
           baselineScore: score, candidateScore: c.score, anchorScore, failureReasons,
-          parents: [parentId], generation: gen,
+          parents: [parentId], generation: gen, selectionPoolSize,
         }),
         createdAt: now(gen),
         baselineScore: score,       // ADR-235 — sealed so the gate can be re-run in replay

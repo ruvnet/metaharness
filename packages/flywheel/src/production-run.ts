@@ -91,9 +91,11 @@ export async function runProductionFlywheel(cfg: FlywheelConfig): Promise<Flywhe
     const root: LineageCommit = {
       id: rootId, generation: 0, parents: [], mutation: null, primaryDelta: 0, anchorScore: rootAnchor,
       verdict: 'ROOT', failureReasons: [], createdAt: now(0), policyDigest: evidenceDigest(rootPolicy),
+      selectionPoolSize: null, // ADR-326 — nothing was selected for the root; sealed for consistency, see types.ts
       ...(rootAnchorEvaluation ? { anchorEvaluation: rootAnchorEvaluation } : {}),
       receipt: signer.sign({ kind: 'root', root: rootId, gateFingerprint: fingerprint, gateManifest: manifest,
-        rootScore, anchorScore: rootAnchor, ...(rootAnchorEvaluation ? { anchorEvaluation: rootAnchorEvaluation } : {}), policyDigest: evidenceDigest(rootPolicy) }),
+        rootScore, anchorScore: rootAnchor, selectionPoolSize: null,
+        ...(rootAnchorEvaluation ? { anchorEvaluation: rootAnchorEvaluation } : {}), policyDigest: evidenceDigest(rootPolicy) }),
     };
     await store.append(root);
   }
@@ -131,7 +133,11 @@ export async function runProductionFlywheel(cfg: FlywheelConfig): Promise<Flywhe
     }
     // Candidate selection sees only the selection suite. Independent observations begin after the
     // winner is frozen, and are never passed to the proposer or used to select another candidate.
-    const winner = candidates.filter((c) => c.promote).sort((a, b) => b.score.primary - a.score.primary)[0];
+    // `selectionPool` is every candidate that independently cleared the frozen gate on that selection
+    // suite — the argmax-primary pick below is a max-of-N order statistic over that pool, even though
+    // the independent suite (below) separately re-confirms the winner alone. See `selectionPoolSize`.
+    const selectionPool = candidates.filter((c) => c.promote);
+    const winner = selectionPool.sort((a, b) => b.score.primary - a.score.primary)[0];
     let approved = false, winnerAnchor: number | null = null;
     let independent: ProductionEvidence | undefined;
     let winnerAnchorEvaluation: Score | undefined;
@@ -166,6 +172,10 @@ export async function runProductionFlywheel(cfg: FlywheelConfig): Promise<Flywhe
         policyDigest: evidenceDigest(c.policy), baselinePolicyDigest: evidenceDigest(policy),
         ...(c === winner && independent ? { productionEvidence: independent } : {}),
         ...(c === winner && winnerAnchorEvaluation ? { anchorEvaluation: winnerAnchorEvaluation } : {}),
+        // Winner's-curse disclosure (ADR-326, arXiv:2610.27465 §D) — see types.ts LineageCommit.selectionPoolSize.
+        // Unconditional (null when not the winner), like `anchorScore` above, not a conditional spread —
+        // `fields` is sealed into the receipt verbatim below, so every commit this loop signs carries it.
+        selectionPoolSize: promoted ? selectionPool.length : null,
       };
       const commit: LineageCommit = { ...fields, receipt: signer.sign({ kind: 'candidate', gateFingerprint: fingerprint, ...fields, target: c.target }) };
       await store.append(commit); all.push(commit);
