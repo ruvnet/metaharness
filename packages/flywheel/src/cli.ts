@@ -85,7 +85,7 @@ function graph(args: string[]): CliResult {
     // a negative count — clamp the bar to [0, 32] so a legitimately negative point renders as an empty bar
     // instead of crashing the one human-facing verb for inspecting an otherwise fully receipt-verified bundle.
     const bar = '█'.repeat(Math.max(0, Math.min(32, Math.round((p.primary / max) * 32))));
-    lines.push(`  gen${String(p.generation).padStart(2)}  ${String(p.primary).padStart(4)}  ${bar} ${p.delta > 0 ? `(+${p.delta})` : ''}${p.anchor !== null ? `  anchor=${p.anchor}` : ''}`);
+    lines.push(`  gen${String(p.generation).padStart(2)}  ${String(p.primary).padStart(4)}  ${bar} ${p.delta > 0 ? `(+${p.delta})` : ''}${p.anchor !== null ? `  anchor=${p.anchor}` : ''}${p.selectionPoolSize !== null && p.selectionPoolSize > 1 ? `  (selected from ${p.selectionPoolSize} gate-passing candidates — delta may overstate; see ADR-326)` : ''}`);
   }
   lines.push('', `  promoted chain: ${bundle.chain.map((c) => `gen${c.generation}${c.mutation ? `(${c.mutation.target})` : '(root)'}`).join(' → ')}`);
   return { code: 0, lines };

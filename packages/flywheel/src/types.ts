@@ -153,6 +153,20 @@ export interface LineageCommit {
   baselinePolicyDigest?: string;
   baselineScore?: Score;
   candidateScore?: Score;
+  /** Winner-selection exposure (ADR-326, arXiv:2610.27465 §D — "winner's curse"): the number of candidates
+   *  that individually cleared the frozen gate THIS generation, among which the highest-`primary` one was
+   *  picked as the winner. `null` on a `ROOT`/`REJECTED` commit (no selection happened; mirrors
+   *  {@link anchorScore}'s own present-but-`null`-when-inapplicable convention, so it is unconditionally
+   *  sealed into every commit this package signs, not only the winner's — an editor without the signing
+   *  key cannot forge a nonzero pool size onto a REJECTED commit either). 1 on a `PROMOTED` commit means
+   *  the winner was the only gate-passer — its `primaryDelta` is a single comparison, not a selection. >1
+   *  means `primaryDelta` is a max-of-N order statistic on the SAME holdout used to pick it, and is
+   *  expected to overstate the candidate's true mean delta in proportion to N — this field does NOT
+   *  correct that bias, only discloses its magnitude. Optional (`undefined`) only for a commit signed by
+   *  code written before ADR-326, which never populated or sealed it at all — `replay.ts`'s
+   *  `sealedFieldsAuthentic` check skips a key the payload never opted into, so such a bundle is
+   *  unaffected and still replays PASS. */
+  selectionPoolSize?: number | null;
 }
 
 export interface LineageStore {
@@ -171,6 +185,9 @@ export interface LiftPoint {
   primary: number;
   delta: number;
   anchor: number | null;
+  /** Mirrors {@link LineageCommit.selectionPoolSize} for this generation's winner; `null` on the gen-0
+   *  root (nothing was selected) or when the source commit predates this field. */
+  selectionPoolSize: number | null;
 }
 export type LiftCurve = LiftPoint[];
 
