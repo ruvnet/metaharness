@@ -77,6 +77,24 @@ test('parseReflection: fenced block, generic fence, bare text, degenerate reject
   assert.equal(parseReflection(''), null);
 });
 
+// Dream Cycle 2027-01-02 (darwin-evolution): parseReflection used to be backtracking-prone
+// regex (/```component\s*\n([\s\S]*?)```/) — CodeQL js/polynomial-redos. The TS port
+// (src/gepa/loop.ts) was fixed with a linear-time extractFence scan; this .mjs mirror, the one
+// run-gepa.mjs actually imports, was not. Ported the fix verbatim. This test fails (times out)
+// against the pre-fix regex and passes in well under a second against the linear scan.
+test('parseReflection: adversarial whitespace does not cause polynomial-time backtracking (ReDoS)', () => {
+  // 120k reps: the pre-fix regex (/```component\s*\n([\s\S]*?)```/) takes ~3.5s on this input
+  // (measured); the linear-time extractFence scan takes <1ms. 500ms leaves a wide, non-flaky
+  // margin on both sides of that gap.
+  const adversarial = '```component' + ' \n'.repeat(120000) + 'x';
+  const start = Date.now();
+  const result = parseReflection(adversarial);
+  const elapsedMs = Date.now() - start;
+  assert.ok(elapsedMs < 500, `parseReflection took ${elapsedMs}ms on adversarial input (expected <500ms, linear-time scan)`);
+  // No closing fence ever appears, so the whole adversarial string is treated as bare text.
+  assert.equal(result, adversarial.trim());
+});
+
 test('gepaOptimize end-to-end: accepts improving mutation, Pareto-adds subset winner, respects budget', async () => {
   // Scripted world (markers anywhere in the genome): seed scores {i1:1, i2:0, i3:0}.
   // "FOCUS" fixes i2 (sum improves → accepted). "WEIRD" wins i3 but breaks i1 AND i2

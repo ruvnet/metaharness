@@ -78,6 +78,22 @@ test('parseReflection: fenced block, generic fence, bare text, degenerate reject
   assert.equal(parseReflection(''), null);
 });
 
+// Dream Cycle 2027-01-02 (darwin-evolution): regression guard for extractFence's linear-time
+// scan, mirroring the same test added to the bench/swebench/gepa/.mjs production copy (which
+// had the pre-fix backtracking regex; this canonical .ts port already had the fix but no test
+// proved it).
+test('parseReflection: adversarial whitespace does not cause polynomial-time backtracking (ReDoS)', () => {
+  // 120k reps: an equivalent backtracking regex takes ~3.5s on this input (measured against
+  // the pre-fix bench/swebench/gepa/gepa-loop.mjs mirror); extractFence's linear-time scan
+  // takes <1ms. 500ms leaves a wide, non-flaky margin on both sides of that gap.
+  const adversarial = '```component' + ' \n'.repeat(120000) + 'x';
+  const start = Date.now();
+  const result = parseReflection(adversarial);
+  const elapsedMs = Date.now() - start;
+  assert.ok(elapsedMs < 500, `parseReflection took ${elapsedMs}ms on adversarial input (expected <500ms, linear-time scan)`);
+  assert.equal(result, adversarial.trim());
+});
+
 test('gepaOptimize end-to-end: accepts improving mutation, Pareto-adds subset winner, respects budget', async () => {
   // Scripted world (markers anywhere in the genome): seed scores {i1:1, i2:0, i3:0}.
   // "FOCUS" fixes i2 (sum improves → accepted). "WEIRD" wins i3 but breaks i1 AND i2
