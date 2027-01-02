@@ -105,11 +105,42 @@ export function buildReflectionPrompt({ genome, targetComponent, feedbacks, maxF
   ].join('\n');
 }
 
+/**
+ * Fenced-block scan (CodeQL js/polynomial-redos: the equivalent
+ * /```component\s*\n([\s\S]*?)```/ backtracks polynomially on adversarial
+ * runs of whitespace before a newline — the pattern this function and its
+ * regression test close). Ported verbatim, bug-for-bug, from the canonical
+ * TS implementation at ../../../src/gepa/loop.ts's extractFence — keep the
+ * two in sync by hand if either changes (Dream Cycle 2027-01-02).
+ * Known residual gap, inherited unchanged from that canonical version, not
+ * introduced by this port (Dream Cycle 2027-01-02 adversarial review): on a
+ * long run of bare backticks with no newline at all, this scan is still
+ * worst-case quadratic (re-scans to end-of-string from each failed opener
+ * position), and on an opener immediately followed by 3+ more backticks
+ * before its newline, this function's greedy skip-forward can return a
+ * different (narrower) match than the original regex would have. Neither
+ * gap is exercised by this file's own tests; both are banked for a future
+ * darwin-evolution night to fix in loop.ts first, then re-port here.
+ */
+function extractFence(s, opener) {
+  let from = 0;
+  for (;;) {
+    const start = s.indexOf(opener, from);
+    if (start < 0) return null;
+    const nl = s.indexOf('\n', start + opener.length);
+    if (nl >= 0 && s.slice(start + opener.length, nl).trim() === '') {
+      const close = s.indexOf('```', nl + 1);
+      if (close >= 0) return s.slice(nl + 1, close);
+    }
+    from = start + opener.length;
+  }
+}
+
 /** Extract the proposed component text from the reflection LM's reply. null = unusable proposal. */
 export function parseReflection(raw) {
   const s = String(raw ?? '');
-  const fence = s.match(/```component\s*\n([\s\S]*?)```/) || s.match(/```\s*\n([\s\S]*?)```/);
-  const text = (fence ? fence[1] : s).trim();
+  const fence = extractFence(s, '```component') ?? extractFence(s, '```');
+  const text = (fence ?? s).trim();
   return text.length >= 8 ? text : null; // degenerate/empty proposals are rejected
 }
 
